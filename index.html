@@ -1325,7 +1325,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-11-29-award-gungseo-v103'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-11-29-award-gungseo-fix-v104'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -12867,12 +12867,14 @@ const AWARD_CSS=`
 .aw-page{position:relative;width:210mm;height:297mm;overflow:hidden;background:#fff;color:#111;page-break-after:always;break-after:page;font-family:'AwardGungseo','궁서','Gungsuh',serif;}
 .aw-page:last-child{page-break-after:auto;break-after:auto;}
 .aw-bg{position:absolute;left:0;top:0;width:210mm;height:297mm;}
-.aw-title{position:absolute;left:0;right:0;top:52.6mm;text-align:center;font-weight:700;font-size:15.2mm;line-height:1;letter-spacing:3.6mm;text-indent:3.6mm;white-space:nowrap;}
-.aw-month{position:absolute;left:46mm;top:101.6mm;font-weight:700;font-size:7.4mm;line-height:1;}
-.aw-info{position:absolute;left:126.9mm;top:86.6mm;font-weight:700;font-size:7.4mm;line-height:11.6mm;white-space:nowrap;}
-.aw-body{position:absolute;left:0;right:0;top:143.2mm;text-align:center;font-weight:700;font-size:7.8mm;line-height:15.7mm;letter-spacing:-0.2mm;white-space:nowrap;}
-.aw-date{position:absolute;left:0;right:0;top:206.6mm;text-align:center;font-weight:700;font-size:7.6mm;line-height:1;}
-.aw-sign{position:absolute;left:0;right:0;padding-right:4mm;top:234.8mm;text-align:center;font-weight:700;font-size:9.4mm;line-height:1;letter-spacing:0.4mm;}
+.aw-title{position:absolute;left:0;right:0;top:52.6mm;text-align:center;font-weight:400;-webkit-text-stroke:0.45mm #111;font-size:15.2mm;line-height:1;letter-spacing:3.6mm;text-indent:3.6mm;white-space:nowrap;}
+.aw-month{position:absolute;left:46mm;top:101.6mm;font-weight:400;-webkit-text-stroke:0.25mm #111;font-size:7.4mm;line-height:1;}
+.aw-info{position:absolute;left:126.9mm;top:86.6mm;font-weight:400;-webkit-text-stroke:0.25mm #111;font-size:7.4mm;line-height:11.6mm;white-space:nowrap;}
+.aw-body{position:absolute;left:0;right:0;top:143.2mm;text-align:center;font-weight:400;-webkit-text-stroke:0.25mm #111;font-size:7.8mm;line-height:15.7mm;letter-spacing:-0.2mm;white-space:nowrap;}
+.aw-date{position:absolute;left:0;right:0;top:206.6mm;text-align:center;font-weight:400;-webkit-text-stroke:0.25mm #111;font-size:7.6mm;line-height:1;}
+.aw-sign{position:absolute;left:0;right:0;padding-right:4mm;top:234.8mm;text-align:center;font-weight:400;-webkit-text-stroke:0.25mm #111;font-size:9.4mm;line-height:1;letter-spacing:0.4mm;}
+
+/* v104: 궁서는 굵은체가 없어 font-weight:700이면 크롬이 가짜 굵게를 만들며 획 겹치는 곳에 흰 띠가 생김 → 보통 굵기 + 같은 색 외곽선으로 굵게 */
 `;
 const AWARD_FONTS='data:text/css,';
 function printAwards(month){
