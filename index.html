@@ -1325,7 +1325,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-11-27-me-award-v102'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-11-29-award-gungseo-v103'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -12861,18 +12861,20 @@ function awardCertHtml(x,month,dateStr){
     <div class="aw-sign">브레이닝수학원장 최진경</div>
   </div>`;
 }
+// v103: 상장 글씨체를 궁서체로 — 윈도우 PC에 있는 궁서를 먼저 쓰고, 없는 기기(태블릿 등)는 무료 웹글꼴 조선궁서체로 대신함
 const AWARD_CSS=`
-.aw-page{position:relative;width:210mm;height:297mm;overflow:hidden;background:#fff;color:#111;page-break-after:always;break-after:page;}
+@font-face{font-family:'AwardGungseo';src:local('Gungsuh'),local('궁서'),local('GungsuhChe'),url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.0/ChosunGs.woff') format('woff');font-display:block;}
+.aw-page{position:relative;width:210mm;height:297mm;overflow:hidden;background:#fff;color:#111;page-break-after:always;break-after:page;font-family:'AwardGungseo','궁서','Gungsuh',serif;}
 .aw-page:last-child{page-break-after:auto;break-after:auto;}
 .aw-bg{position:absolute;left:0;top:0;width:210mm;height:297mm;}
-.aw-title{position:absolute;left:0;right:0;top:53.2mm;text-align:center;font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-size:14.6mm;line-height:1;letter-spacing:4.1mm;text-indent:4.1mm;white-space:nowrap;}
-.aw-month{position:absolute;left:46mm;top:101.2mm;font-family:'Noto Serif KR',serif;font-weight:800;font-size:7.3mm;line-height:1;}
-.aw-info{position:absolute;left:126.9mm;top:86.4mm;font-family:'Noto Serif KR',serif;font-weight:800;font-size:7.3mm;line-height:11.6mm;white-space:nowrap;}
-.aw-body{position:absolute;left:0;right:0;top:142.9mm;text-align:center;font-family:'Noto Serif KR',serif;font-weight:800;font-size:7.7mm;line-height:15.7mm;letter-spacing:-0.35mm;white-space:nowrap;}
-.aw-date{position:absolute;left:0;right:0;top:206.2mm;text-align:center;font-family:'Noto Serif KR',serif;font-weight:800;font-size:7.4mm;line-height:1;}
-.aw-sign{position:absolute;left:0;right:0;padding-right:2mm;top:234.6mm;text-align:center;font-family:'Noto Sans KR',sans-serif;font-weight:900;font-size:9.1mm;line-height:1;letter-spacing:0.3mm;}
+.aw-title{position:absolute;left:0;right:0;top:52.6mm;text-align:center;font-weight:700;font-size:15.2mm;line-height:1;letter-spacing:3.6mm;text-indent:3.6mm;white-space:nowrap;}
+.aw-month{position:absolute;left:46mm;top:101.6mm;font-weight:700;font-size:7.4mm;line-height:1;}
+.aw-info{position:absolute;left:126.9mm;top:86.6mm;font-weight:700;font-size:7.4mm;line-height:11.6mm;white-space:nowrap;}
+.aw-body{position:absolute;left:0;right:0;top:143.2mm;text-align:center;font-weight:700;font-size:7.8mm;line-height:15.7mm;letter-spacing:-0.2mm;white-space:nowrap;}
+.aw-date{position:absolute;left:0;right:0;top:206.6mm;text-align:center;font-weight:700;font-size:7.6mm;line-height:1;}
+.aw-sign{position:absolute;left:0;right:0;padding-right:4mm;top:234.8mm;text-align:center;font-weight:700;font-size:9.4mm;line-height:1;letter-spacing:0.4mm;}
 `;
-const AWARD_FONTS='https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@900&family=Noto+Serif+KR:wght@800&display=swap';
+const AWARD_FONTS='data:text/css,';
 function printAwards(month){
   const list=awardList(GRADE_AWARD_LIST(),month).filter(x=>!AWARD_OFF[x.sid]);
   if(!list.length){alert('인쇄할 상장이 없습니다.');return;}
