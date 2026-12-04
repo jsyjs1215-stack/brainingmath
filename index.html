@@ -1327,7 +1327,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-04-end-class-undo-v106'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-04-link-ended-v107'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -1868,10 +1868,19 @@ function curS(){ return D.S.filter(s=>(s.group||'저학년')===ActiveGroup); }
 //    오직 "연동 전용" 기능(통합 조회·동시 결석·연동 보강)뿐이고, 그 코드만 D.S 전체를 본다.
 function mintLinkId(){ return `link_${Date.now()}_${Math.random().toString(36).slice(2,7)}`; }
 // 이 학생과 짝이 되는 반대쪽 반 레코드 (없으면 null)
-function getLinkedStudent(sid){
+function getLinkedStudentRaw(sid){
   const s=gS(sid);
   if(!s||!s.linkId)return null;
   return D.S.find(x=>x&&x.linkId===s.linkId&&x.id!==sid)||null;
+}
+// v107: 연동된 두 반 중 한쪽을 그만뒀거나(퇴원) 반이동 중이면, 화면·동시 결석·연동 보강에서는 더 이상 연동으로
+// 보지 않는다("고학년반은 그만뒀는데 연동이 계속 뜬다"). 연동 표시(linkId) 자체는 지우지 않아서 되살리면 다시 이어진다.
+function getLinkedStudent(sid){
+  const s=gS(sid);
+  if(!s||s.status==='퇴원'||s.status==='반이동')return null;
+  const o=getLinkedStudentRaw(sid);
+  if(!o||o.status==='퇴원'||o.status==='반이동')return null;
+  return o;
 }
 function isLinkedSid(sid){ return !!getLinkedStudent(sid); }
 // 화면에 보여줄 반 이름(사고력 / 저학년 교과) + 색 — 통합 조회의 알약(pill)과 안내문에서 공용
@@ -1968,10 +1977,12 @@ function flushLinkedWrite(entryId){
   if(mainP&&typeof mainP.then==='function')mainP.then(()=>settle('main','ok'),err=>settle('main','fail',err));
   // pushCloudNow()가 준비 단계에서 예외로 막혔으면(LAST_PUSH_CLOUD_ERROR) 뭉뚱그린 문구 대신 실제
   // 원인을 보여준다 — 다음에 같은 문제가 또 생기면 원인을 바로 알 수 있도록.
+  else if(cloudEnabled&&db&&COURSE_PUSH_PENDING) settle('main','wait');
   else settle('main',(cloudEnabled&&db)?'fail':'off',(cloudEnabled&&db)?(LAST_PUSH_CLOUD_ERROR||new Error('저장 요청을 보내지 못했습니다')):null);
   // 사고력 클라우드
   const sagoP=pushSagoNow();
   if(sagoP&&typeof sagoP.then==='function')sagoP.then(()=>settle('sago','ok'),err=>settle('sago','fail',err));
+  else if(sagoConnected&&sagoDb&&SAGO_PUSH_PENDING) settle('sago','wait');
   else settle('sago',(sagoConnected&&sagoDb)?'fail':'off',(sagoConnected&&sagoDb)?new Error('저장 요청을 보내지 못했습니다'):null);
   renderLinkAlertBar();
 }
@@ -1985,7 +1996,7 @@ function dismissLinkedWrite(id){
   LINK_PENDING=LINK_PENDING.filter(x=>x.id!==id);
   saveLinkPending();renderLinkAlertBar();
 }
-function linkSideStateLabel(st){ return st==='ok'?'✅ 저장됨':st==='pending'?'⏳ 저장 중':st==='off'?'⚠ 미연결':'❌ 실패'; }
+function linkSideStateLabel(st){ return st==='ok'?'✅ 저장됨':st==='pending'?'⏳ 저장 중':st==='wait'?'⏳ 서버 연결 기다리는 중 (받는 즉시 자동 저장)':st==='off'?'⚠ 미연결':'❌ 실패'; }
 function renderLinkAlertBar(){
   const el=document.getElementById('link-alert-area');
   if(!el)return;
@@ -9597,7 +9608,7 @@ function applyRMGroupFieldVisibility(grp){
   // 신규 등록뿐 아니라 이미 등록된 학생을 수정할 때도 보여줘서, 나중에라도 반대쪽 반을 추가할 수
   // 있게 함 — 단, 이미 연동된 학생이면(반대쪽이 이미 있으면) 또 연동을 걸 수 없으므로 감춤.
   const lohiBox=document.getElementById('rm-lohi-link-box');
-  const alreadyLinked=!!RT&&typeof isLinkedSid==='function'&&isLinkedSid(RT);
+  const alreadyLinked=!!RT&&typeof getLinkedStudentRaw==='function'&&!!getLinkedStudentRaw(RT);
   if(lohiBox)lohiBox.style.display=((grp==='저학년'||grp==='고학년')&&!alreadyLinked)?'block':'none';
   if(typeof isRMLoHiAnyLinkMode==='function'&&isRMLoHiAnyLinkMode())refreshRMLoHiLabels();
   if(typeof updateRMSchGridPill==='function')updateRMSchGridPill(grp);
@@ -9947,7 +9958,7 @@ function updateRMLinkInfo(sid){
 }
 function unlinkStudentFromRM(){
   if(!RT)return;
-  const other=getLinkedStudent(RT);
+  const other=getLinkedStudentRaw(RT);
   if(!other){toast('연동된 학생이 없습니다');return;}
   if(!confirm(`${RT} ↔ ${other.id} 연동을 해제할까요?\n\n※ 두 학생의 수업 기록·시간표는 그대로 유지됩니다.\n※ 앞으로는 한쪽을 결석 처리해도 반대쪽은 함께 바뀌지 않고, 통합 조회도 따로 보이게 됩니다.`))return;
   const me=gS(RT);
@@ -10385,7 +10396,7 @@ function hardDelStu(sid){
   // 🔗 연동 학생을 완전삭제하면, 남는 상대 학생의 연동 표시(linkId)를 자동으로 풀어준다.
   // 상대까지 함께 지우는 건(연쇄 삭제) 요청하지도 않은 훨씬 위험한 동작이라 절대 하지 않는다.
   // 남은 학생의 수업 기록·시간표는 하나도 건드리지 않고, 연동 표시만 정리한다.
-  const unlinkedPartner=getLinkedStudent(sid);
+  const unlinkedPartner=getLinkedStudentRaw(sid);
   if(unlinkedPartner){
     unlinkedPartner.linkId='';
     unlinkedPartner._updatedAt=Date.now();
@@ -17179,6 +17190,8 @@ function startCloudListen() {
     COURSE_SERVER_RAW = data || {};
     COURSE_SENT = {};
     if (COURSE_PUSH_PENDING) setTimeout(() => { if (COURSE_PUSH_PENDING) { COURSE_PUSH_PENDING = false; scheduleCloudPush(); } }, 0);
+    // v107: 서버를 못 받아 미뤄졌던 연동 저장(빨간 띠)도 이어서 다시 보내서, 성공하면 띠가 저절로 사라지게 한다
+    if (typeof LINK_PENDING!=='undefined' && LINK_PENDING.length) setTimeout(() => { try{ retryAllLinkedWrites(); }catch(e){} }, 1500);
     // 쓸 때(pushCloudNow) 레벨명("Lv.1") 같은 "."이 든 값을 이스케이프해서 올리므로, 읽을 때도
     // 반드시 원래대로 되돌려야 함 — 안 그러면 화면에 "Lv﹒1"처럼 이스케이프된 문자가 그대로 보인다.
     if (data) data = fbUnsanitizeFromRead(data);
@@ -18420,6 +18433,7 @@ function startSagoListen(){
     SAGO_SERVER_RAW=data||{};
     SAGO_SENT={};
     if(SAGO_PUSH_PENDING)setTimeout(()=>{ if(SAGO_PUSH_PENDING){ SAGO_PUSH_PENDING=false; scheduleSagoPush(); } },0);
+    if(LINK_PENDING.length)setTimeout(()=>{ try{ retryAllLinkedWrites(); }catch(e){} },1500);
     if(data)data=fbUnsanitizeFromRead(data); // 서버에서 이스케이프된 키를 원래대로 복원
     if(!data){
       // 서버가 비어있으면, 이 기기에 사고력 학생이 있을 때만 처음 한 번 올려서 채워줌
@@ -18917,7 +18931,13 @@ function pushSagoNow(){
     // 되어(전각 슬래시로 바뀜) 경로가 아니라 그냥 이상한 이름의 필드가 되어버려 쪼개 올리는 의미가
     // 없어진다(pushCloudNow가 값만 선택적으로 이스케이프하는 것과 동일한 이유).
     Object.keys(payload).forEach(k=>{ if(!k.includes('/'))payload[k]=fbSanitizeForWrite(payload[k]); });
-    protectScRemovals(payload, SAGO_SERVER_RAW, id=>sagoIn(id));
+    // v107: 별칭이 어긋나 있으면(예: 별칭은 "김우찬(사고력)"인데 이 기기 기록은 "김우찬(사고력2)") 시간표에서 뺀 기록의
+    // 수정 시각을 못 찾아 서버의 옛 배정이 다시 붙던 문제 — 같은 원래 이름의 사고력 기록 중 가장 최근에 손댄 것을 기준으로 삼는다.
+    protectScRemovals(payload, SAGO_SERVER_RAW, id=>{
+      const cands=[sagoIn(id),...(D.S||[]).filter(s=>s&&(s.group||'저학년')==='사고력'&&sagoOut(s.id)===id).map(s=>s.id)];
+      const ts=c=>(((D.scMeta||{})[c])||{}).updatedAt||0;
+      return cands.sort((a,b)=>ts(b)-ts(a))[0];
+    });
     dropUnchangedPaths(payload, SAGO_SERVER_RAW, SAGO_SENT);
     const p=sagoDb.ref(SAGO_ROOT).update(payload);
     try{ p.catch(err=>console.warn('[사고력 동기화] 저장 실패 — 이 기기에는 정상 저장되었습니다:',err)); }catch(e2){}
