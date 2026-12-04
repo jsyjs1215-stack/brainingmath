@@ -1068,6 +1068,8 @@ button,input,textarea,select{font-family:inherit;}
       <button class="btn" style="flex:1;font-size:12px;background:#E0E7FF;color:#3730A3;border:1px solid #C7D2FE;" onclick="classMoveStu()">🔀 반이동 처리</button>
       <button class="btn" style="flex:1;font-size:12px;background:#DCFCE7;color:#166534;border:1px solid #BBF7D0;" onclick="specialCourseStu()">⭐ 특강 처리</button>
     </div>
+    <!-- v105: 여러 반을 다니는 아이가 그중 한 반만 그만둘 때 (openRM에서 채움) -->
+    <div id="rm-endclass-wrap" style="display:none;margin-top:6px;"></div>
   </div>
   <div style="margin-top:12px;border-top:1px solid var(--bdr);padding-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
     <button class="exp-btn" onclick="exportData()"><i class="ti ti-download"></i> 데이터 내보내기</button>
@@ -1325,7 +1327,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-11-29-award-gungseo-fix-v104'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-04-end-class-only-v105'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -2492,7 +2494,9 @@ function minutesToTimeLabel(min){
 // 시간이 안 보인다"고 느껴졌던 것(사실은 다른 반 수업 시간 전체가 빠져있던 것). 여기서는 이름이
 // 같은(=연동된) 모든 반 기록을 모아서 요일별로 "반별 시간"과 "그날 전체 시간"을 함께 계산한다.
 function getMultiGroupScheduleDetail(sid){
-  const members=(typeof allGroupMembersFor==='function'?allGroupMembersFor(sid):[gS(sid)].filter(Boolean));
+  let members=(typeof allGroupMembersFor==='function'?allGroupMembersFor(sid):[gS(sid)].filter(Boolean));
+  // v105: 그만뒀거나(퇴원) 반이동·휴원·특강 중인 반의 시간은 빼고, 지금 실제로 다니는 반 시간만 합친다
+  if(members.some(isActiveStu))members=members.filter(isActiveStu);
   const dayOrder=[...DAYS,'토'];
   const perDay=[]; // {day, breakdown:[{grp,label}], totalLabel}
   dayOrder.forEach(day=>{
@@ -5527,7 +5531,9 @@ function rUniSrch(){
     if(seen.has(base))return;
     seen.add(base);
     const members=allGroupMembersFor(s.id);
-    groups.push({base,members,primary:s});
+    // v105: 지금 다니는 반 기록을 대표로 — 그만둔 반 기록이 대표로 잡혀 그 반 화면이 열리지 않도록
+    const primary=members.find(isActiveStu)||s;
+    groups.push({base,members,primary});
   });
   if(!groups.length)return `<div class="empty"><i class="ti ti-search"></i>검색 결과 없음</div>`;
   groups.sort((a,b)=>a.base.localeCompare(b.base,'ko'));
@@ -5536,14 +5542,17 @@ function rUniSrch(){
     const[bg,c]=avc(g.primary.id);
     const ids=g.members.map(m=>m.id);
     const mkCnt=D.makeups.filter(m=>ids.includes(m.studentId)&&m.status!=='done').length;
-    const statusBadge=g.members.some(m=>m.status&&m.status!=='active')
-      ?g.members.filter(m=>m.status&&m.status!=='active').map(m=>`<span style="font-size:9px;font-weight:700;padding:0 5px;border-radius:9px;background:#F1F5F9;color:var(--muted);border:1px solid var(--bdr);">${esc(m.status)}</span>`).join('')
-      :'';
+    // v105: 지금 다니는 반만 색깔 알약으로 보여주고, 그만둔 반은 숨김. 휴원·반이동·특강 중인 반은 회색으로 상태와 함께 표시.
+    const anyActive=g.members.some(isActiveStu);
+    const shownMembers=anyActive?g.members.filter(m=>isActiveStu(m)||m.status!=='퇴원'):g.members;
+    const pillsHtml=shownMembers.map(m=>isActiveStu(m)||!anyActive?linkProgPill(m.group||'저학년')
+      :`<span style="font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:10px;background:#F1F5F9;color:#94A3B8;border:1px solid var(--bdr);white-space:nowrap;">${esc(classLabelOf(m))} ${esc(m.status)}</span>`).join('');
+    const statusBadge=!anyActive?g.members.filter(m=>m.status&&m.status!=='active').slice(0,1).map(m=>`<span style="font-size:9px;font-weight:700;padding:0 5px;border-radius:9px;background:#F1F5F9;color:var(--muted);border:1px solid var(--bdr);">${esc(m.status)}</span>`).join(''):'';
     out+=`<div class="hg-card" onclick="UniSid='${escAttr(g.primary.id)}';renderAll()">
       <div class="hg-av" style="background:${bg};color:${c};">${esc(g.base[0]||'?')}</div>
       <div style="min-width:0;flex:1;">
         <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-          ${esc(g.base)}${g.members.map(m=>linkProgPill(m.group||'저학년')).join('')}${statusBadge}
+          ${esc(g.base)}${pillsHtml}${statusBadge}
         </div>
         <div style="font-size:10px;color:var(--muted);">${GL[g.primary.grade]||g.primary.grade}${mkCnt?` · <span style="color:#B45309;font-weight:700;">🔄 보강 ${mkCnt}건</span>`:''}</div>
       </div>
@@ -5558,7 +5567,35 @@ function rUniSrch(){
 // 시간표도 연동된 모든 반을 합친 버전으로 바꿔치기한다(학생기록 탭 자체는 원래 방식 그대로).
 function rUniDet(sid){
   const backFn="UniSid=null;UniSearch='';clearSearchBoxUI();renderAll()";
-  return rHisDet(sid,backFn,null,renderMultiGroupSchedulePills(sid),rUniAbsenceQuick(sid)+rUniMakeupSection(sid));
+  return rHisDet(sid,backFn,null,renderMultiGroupSchedulePills(sid),rUniClassesBox(sid)+rUniAbsenceQuick(sid)+rUniMakeupSection(sid));
+}
+// v105: 통합검색 상세 — 이 아이가 다니는(다녔던) 반 목록. 반마다 시간표 수정·이 반만 그만두기를 바로 할 수 있게.
+function rUniClassesBox(sid){
+  const members=allGroupMembersFor(sid);
+  if(members.length<2)return'';
+  const order=['사고력','저학년','고학년'];
+  members.sort((a,b)=>order.indexOf(a.group||'저학년')-order.indexOf(b.group||'저학년'));
+  const rows=members.map(m=>{
+    const act=isActiveStu(m);
+    const sch=getStuScheduleDetail(m.id).map(d=>`${d.day} ${d.label}`).join(' · ');
+    const stTxt=act?'':m.status==='퇴원'?`그만둠${m.withdrawDate?' '+m.withdrawDate.slice(5).replace('-','/'):''}`:`${m.status}${m.classMoveDate?' '+m.classMoveDate.slice(5).replace('-','/'):''}`;
+    const btnS='padding:4px 10px;border-radius:14px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;';
+    const btns=m.status==='퇴원'?''
+      :`<button onclick="openRM('${escAttr(m.id)}')" style="${btnS}border:1px solid var(--bdr);background:#fff;color:var(--pri2);">✏️ 시간표·정보</button>
+        <button onclick="endClassOnly('${escAttr(m.id)}')" style="${btnS}border:1px solid #FDBA74;background:#FFF7ED;color:#9A3412;">✂ 이 반만 그만두기</button>`;
+    return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px dashed var(--bdr);${m.status==='퇴원'?'opacity:.55;':''}">
+      <div style="min-width:0;flex:1;">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${linkProgPill(m.group||'저학년')}${stTxt?`<span style="font-size:10.5px;font-weight:700;color:#64748B;">${esc(stTxt)}</span>`:''}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">${sch?esc(sch):'시간표 없음'}</div>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0;">${btns}</div>
+    </div>`;
+  }).join('');
+  return `<div style="margin-bottom:12px;padding:9px 12px 4px;background:#F8FAFC;border:1px solid var(--bdr);border-radius:var(--rs);">
+    <div style="font-size:12px;font-weight:800;color:#334155;">🧩 다니는 반</div>
+    <div style="font-size:10.5px;color:var(--muted);margin:2px 0 4px;">한 반만 그만두면 그 반 시간표에서만 빠지고, 다른 반은 그대로예요. 요일을 바꾸려면 ✏️에서 시간표 칸을 고치세요.</div>
+    ${rows}
+  </div>`;
 }
 // 통합검색에서 학생을 찾은 김에 바로 결석 처리할 수 있게 — 오늘 정규 수업이 있는 날에만 보여주고
 // (수업 없는 날 실수로 결석 처리하는 걸 막기 위함), 이미 결석 처리했으면 취소 버튼으로 바꿔 보여줌.
@@ -9980,6 +10017,7 @@ function openRM(sid){
   updateDayDefOverrideNotice(isE?sid:null);
   updateRMLinkInfo(isE?sid:null);
   renderRMLinkControls();
+  renderRMEndClassBtn(isE?sid:null);
   openM('rm');
 }
 // 요일별 고정 설정이 있으면, 위쪽 기본 교재/교과 진행 칸을 직접 고쳐도 저장 시 고정 설정 값으로
@@ -10175,8 +10213,8 @@ function delStu(){
     s._statusUpdatedAt=Date.now();
   }
   // Remove from schedule (keep student data) — 기존/8월 시간표 모두에서 제거
-  DAYS.forEach(d=>{allSlotDefs().forEach(sl=>{const a=D.SC[d]?.[sl.id];if(a)D.SC[d][sl.id]=a.filter(x=>x!==RT);});});
-  touchSC(RT);
+  // v105: 토요일(원장T) 칸도 함께 비움 — 예전엔 평일만 지워서 토요일 퇴원생이 칸에 남아 있었음
+  removeStuFromAllSlots(RT);
   // ⚠ D.SC만 바꾸고 오늘자 시간표 스냅샷(D.SCH)을 갱신하지 않으면, getSCForDate()가 오늘 스냅샷을
   // 우선 사용하기 때문에 방금 퇴원 처리한 학생이 시간표 화면에 "오늘도 계속 등록된 것처럼" 되살아나
   // 보일 수 있었음(전체시간표·수업입력·한눈에보기 공통 문제).
@@ -10198,8 +10236,54 @@ function reactivateStu(sid){
   s._statusUpdatedAt=Date.now();
   SD();renderAll();toast(`${sid} 재등록 완료`);
 }
+// ═══ v105: 여러 반 중 "이 반만 그만두기" ═══════════════════════════
+// 한 아이가 사고력·저학년 교과·고학년 중 두 반 이상을 다니다가 한 반만 그만두는 경우가 있다
+// (예: 사고력+교과 → 교과만). 예전엔 이걸 처리할 버튼이 없어서 "반이동"을 눌렀는데, 반이동은
+// "다른 반으로 옮길 대기 학생" 표시일 뿐이라 상태만 바뀌고 그 반 시간표 칸에는 그대로 남아 있었고,
+// 통합검색에서도 그만둔 반이 계속 함께 떴다. 이 반만 퇴원 처리하고 그 반 시간표(토요일 포함)에서
+// 빼며, 다른 반 기록·시간표는 전혀 건드리지 않는다. 수업 기록은 모두 보존된다.
+function classSiblings(sid){ return allGroupMembersFor(sid).filter(m=>m&&m.id!==sid); }
+function classLabelOf(s){ return linkProgStyle((s&&s.group)||'저학년').label; }
+function removeStuFromAllSlots(sid){
+  DAYS.forEach(d=>{allSlotDefs().forEach(sl=>{const a=D.SC[d]?.[sl.id];if(Array.isArray(a))D.SC[d][sl.id]=a.filter(x=>x!==sid);});});
+  const sat=D.SC['토'];
+  if(sat)Object.keys(sat).forEach(k=>{if(Array.isArray(sat[k]))sat[k]=sat[k].filter(x=>x!==sid);});
+  touchSC(sid);
+}
+function endClassOnly(sid){
+  const s=gS(sid);if(!s)return;
+  const lbl=classLabelOf(s);
+  const others=classSiblings(sid).filter(isActiveStu);
+  const otherTxt=others.map(classLabelOf).join('·');
+  if(!confirm(`${dispStuName(sid)} — "${lbl}" 반만 그만둘까요?\n\n※ ${lbl} 시간표에서 빠집니다.\n※ ${otherTxt?otherTxt+' 반은 그대로 계속 다녀요.':'다른 반은 건드리지 않아요.'}\n※ 지금까지의 수업 기록은 모두 보존됩니다 (퇴원생 목록에서 볼 수 있어요).`))return;
+  const now=Date.now();
+  s.status='퇴원';
+  s.withdrawDate=tdk();
+  s.classEnded=true; // 아이가 학원을 그만둔 게 아니라 이 반만 끝낸 것
+  delete s.classMoveDate;
+  s._updatedAt=now;s._statusUpdatedAt=now;
+  removeStuFromAllSlots(sid);
+  saveSchSnapshot();
+  SD();
+  // 사고력 반이 걸려 있으면 두 클라우드(교과·사고력) 저장을 함께 확인한다
+  if((s.group||'저학년')==='사고력'||others.some(m=>(m.group||'저학년')==='사고력'))trackLinkedWrite(`${dispStuName(sid)} ${lbl} 반만 그만두기`);
+  try{closeM('rm');}catch(e){}
+  renderAll();
+  toast(`${dispStuName(sid)} — ${lbl} 반 종료 완료${otherTxt?` (${otherTxt} 반은 계속)`:''}`);
+}
+function renderRMEndClassBtn(sid){
+  const el=document.getElementById('rm-endclass-wrap');if(!el)return;
+  const s=sid?gS(sid):null;
+  const others=s?classSiblings(sid):[];
+  if(!s||!others.length||s.status==='퇴원'){el.style.display='none';el.innerHTML='';return;}
+  const act=others.filter(isActiveStu).map(classLabelOf).join('·');
+  el.style.display='block';
+  el.innerHTML=`<button class="btn" style="width:100%;font-size:12px;background:#FFF7ED;color:#9A3412;border:1px solid #FDBA74;" onclick="endClassOnly('${escAttr(sid)}')">✂ ${esc(classLabelOf(s))} 반만 그만두기${act?` <span style="font-weight:400;">— ${esc(act)} 반은 계속</span>`:''}</button>`;
+}
 function classMoveStu(){
   if(!RT)return;
+  // v105: 다른 반도 다니는 아이의 "반이동"은 사실상 이 반만 그만두는 것 — 시간표에서 빠지지 않던 문제를 막음
+  if(classSiblings(RT).some(isActiveStu)){ endClassOnly(RT); return; }
   if(!confirm(`${RT} 학생을 반이동 처리할까요?\n\n※ 수업 기록은 보존됩니다.\n※ 반이동 기간 동안 학생기록·수업 카드에 표시되지 않습니다.\n※ 복귀 시 재등록 버튼으로 되돌릴 수 있습니다.`))return;
   const s=gS(RT);if(!s)return;
   s.status='반이동';
