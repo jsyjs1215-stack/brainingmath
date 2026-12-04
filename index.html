@@ -1327,7 +1327,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-04-link-ended-v107'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-04-uni-hide-empty-v108'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -5527,12 +5527,22 @@ function allGroupMembersFor(sid){
   return D.S.filter(s=>s&&dispStuName(s.id)===base);
 }
 function rUni(){ return UniSid?rUniDet(UniSid):rUniSrch(); }
+// 이 학생 이름으로 남은 기록이 하나라도 있는지 (수업 기록·월말평가·TOMA·상담·학부모상담·보강)
+function stuHasAnyData(sid){
+  for(const dt in (D.R||{})){ if(D.R[dt]&&D.R[dt][sid])return true; }
+  const has=(arr,f)=>(arr||[]).some(x=>x&&x[f]===sid);
+  return has(D.meScores,'sid')||has(D.tomaScores,'sid')||has(D.parentConsult,'sid')||has(D.makeups,'studentId')||has(D.C,'name');
+}
 function rUniSrch(){
   const sf=UniSearch;
   if(!sf){
     return `<div class="empty"><i class="ti ti-users"></i>이름을 검색하면 사고력·저학년·고학년 전체에서 통합으로 찾아드려요<br><span style="font-size:11px;">(연동된 아이는 두 반 정보를 한 화면에 모아서 보여줘요)</span></div>`;
   }
-  const matched=D.S.filter(s=>s&&korSearch(s.id,sf));
+  // v108: 수업 기록·성적·상담·보강이 하나도 없는 퇴원 기록(예: 등록하다 바로 퇴원시킨 "박서아(초2)")은
+  // 같은 아이가 두 번 뜨는 것처럼 헷갈리게 해서 통합검색에서만 숨긴다. 기록 자체는 지우지 않아 퇴원생 목록에는 그대로 있다.
+  const allMatched=D.S.filter(s=>s&&korSearch(s.id,sf));
+  const matched=allMatched.filter(s=>s.status!=='퇴원'||stuHasAnyData(s.id));
+  const hiddenEmpty=allMatched.length-matched.length;
   // 연동돼 있거나(사고력↔저학년, 저학년↔고학년) 이름이 같은 아이는 한 줄로 묶는다 —
   // 실제로는 같은 아이라서 검색 결과에 두 번 따로 뜨면 오히려 헷갈리기 때문.
   const seen=new Set();
@@ -5546,9 +5556,10 @@ function rUniSrch(){
     const primary=members.find(isActiveStu)||s;
     groups.push({base,members,primary});
   });
-  if(!groups.length)return `<div class="empty"><i class="ti ti-search"></i>검색 결과 없음</div>`;
+  const hiddenNote=hiddenEmpty?`<div style="font-size:10.5px;color:var(--muted);margin:2px 0 8px;">※ 수업 기록이 하나도 없는 퇴원 기록 ${hiddenEmpty}개는 숨겼어요 (학생기록 › 퇴원생에서 볼 수 있어요)</div>`:'';
+  if(!groups.length)return hiddenNote+`<div class="empty"><i class="ti ti-search"></i>검색 결과 없음</div>`;
   groups.sort((a,b)=>a.base.localeCompare(b.base,'ko'));
-  let out=`<div class="hist-grid">`;
+  let out=hiddenNote+`<div class="hist-grid">`;
   groups.forEach(g=>{
     const[bg,c]=avc(g.primary.id);
     const ids=g.members.map(m=>m.id);
