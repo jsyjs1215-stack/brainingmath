@@ -1327,7 +1327,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-04-end-class-only-v105'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-04-end-class-undo-v106'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -5580,11 +5580,11 @@ function rUniClassesBox(sid){
     const sch=getStuScheduleDetail(m.id).map(d=>`${d.day} ${d.label}`).join(' · ');
     const stTxt=act?'':m.status==='퇴원'?`그만둠${m.withdrawDate?' '+m.withdrawDate.slice(5).replace('-','/'):''}`:`${m.status}${m.classMoveDate?' '+m.classMoveDate.slice(5).replace('-','/'):''}`;
     const btnS='padding:4px 10px;border-radius:14px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;';
-    const btns=m.status==='퇴원'?''
+    const btns=m.status==='퇴원'?(m.classEnded?`<button onclick="restoreEndedClass('${escAttr(m.id)}')" style="${btnS}border:1px solid #6EE7B7;background:#ECFDF5;color:#065F46;">↩ 되살리기</button>`:'')
       :`<button onclick="openRM('${escAttr(m.id)}')" style="${btnS}border:1px solid var(--bdr);background:#fff;color:var(--pri2);">✏️ 시간표·정보</button>
         <button onclick="endClassOnly('${escAttr(m.id)}')" style="${btnS}border:1px solid #FDBA74;background:#FFF7ED;color:#9A3412;">✂ 이 반만 그만두기</button>`;
-    return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px dashed var(--bdr);${m.status==='퇴원'?'opacity:.55;':''}">
-      <div style="min-width:0;flex:1;">
+    return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px dashed var(--bdr);">
+      <div style="min-width:0;flex:1;${m.status==='퇴원'?'opacity:.55;':''}">
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${linkProgPill(m.group||'저학년')}${stTxt?`<span style="font-size:10.5px;font-weight:700;color:#64748B;">${esc(stTxt)}</span>`:''}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px;">${sch?esc(sch):'시간표 없음'}</div>
       </div>
@@ -10257,6 +10257,11 @@ function endClassOnly(sid){
   const otherTxt=others.map(classLabelOf).join('·');
   if(!confirm(`${dispStuName(sid)} — "${lbl}" 반만 그만둘까요?\n\n※ ${lbl} 시간표에서 빠집니다.\n※ ${otherTxt?otherTxt+' 반은 그대로 계속 다녀요.':'다른 반은 건드리지 않아요.'}\n※ 지금까지의 수업 기록은 모두 보존됩니다 (퇴원생 목록에서 볼 수 있어요).`))return;
   const now=Date.now();
+  // v106: 잘못 눌렀을 때 되살릴 수 있게, 그만두기 직전 상태와 시간표 칸을 그대로 기억해 둔다 ("요일|칸" 글자 목록)
+  const prevSlots=[];
+  Object.keys(D.SC||{}).forEach(d=>{const day=D.SC[d];if(!day||typeof day!=='object')return;
+    Object.keys(day).forEach(k=>{if(Array.isArray(day[k])&&day[k].includes(sid))prevSlots.push(d+'|'+k);});});
+  s._endedFrom={status:s.status||'active',classMoveDate:s.classMoveDate||'',slots:prevSlots,at:tdk()};
   s.status='퇴원';
   s.withdrawDate=tdk();
   s.classEnded=true; // 아이가 학원을 그만둔 게 아니라 이 반만 끝낸 것
@@ -10269,12 +10274,48 @@ function endClassOnly(sid){
   if((s.group||'저학년')==='사고력'||others.some(m=>(m.group||'저학년')==='사고력'))trackLinkedWrite(`${dispStuName(sid)} ${lbl} 반만 그만두기`);
   try{closeM('rm');}catch(e){}
   renderAll();
-  toast(`${dispStuName(sid)} — ${lbl} 반 종료 완료${otherTxt?` (${otherTxt} 반은 계속)`:''}`);
+  toast(`${dispStuName(sid)} — ${lbl} 반 종료 완료${otherTxt?` (${otherTxt} 반은 계속)`:''} · 잘못 눌렀으면 통합검색 "다니는 반"에서 ↩ 되살리기`);
+}
+// v106: "이 반만 그만두기"를 잘못 눌렀을 때 — 그만두기 직전 상태와 시간표 칸으로 그대로 되돌린다.
+// 그 사이 그 칸이 없어졌으면(시간대 개편 등) 그 칸만 건너뛰고 알려준다. 수업 기록은 원래 지워지지 않았으므로 그대로 이어진다.
+function restoreEndedClass(sid){
+  const s=gS(sid);if(!s||s.status!=='퇴원'||!s.classEnded)return;
+  const lbl=classLabelOf(s);
+  const prev=s._endedFrom||{};
+  const slots=Array.isArray(prev.slots)?prev.slots:Object.values(prev.slots||{});
+  const slotTxt=slots.map(x=>{const[d,k]=String(x).split('|');const def=(d==='토'?SAT_SLOTS:allSlotDefs()).find(z=>z.id===k);return def?`${d} ${def.label}`:'';}).filter(Boolean);
+  if(!confirm(`${dispStuName(sid)} — "${lbl}" 반을 되살릴까요?\n\n※ 그만두기 전 상태(${prev.status&&prev.status!=='active'?prev.status:'재원'})로 돌아갑니다.\n※ 시간표: ${slotTxt.length?[...new Set(slotTxt)].join(', '):'(기억된 칸 없음 — ✏️ 시간표·정보에서 다시 골라주세요)'}`))return;
+  const now=Date.now();
+  let skipped=0;
+  slots.forEach(x=>{
+    const[d,k]=String(x).split('|');
+    const ok=d==='토'?SAT_SLOTS.some(z=>z.id===k):(DAYS.includes(d)&&allSlotDefs().some(z=>z.id===k));
+    if(!ok){skipped++;return;}
+    if(!D.SC[d])D.SC[d]={};
+    if(!Array.isArray(D.SC[d][k]))D.SC[d][k]=[];
+    if(!D.SC[d][k].includes(sid))D.SC[d][k].push(sid);
+  });
+  touchSC(sid);
+  s.status=prev.status||'active';
+  if(s.status==='반이동'&&prev.classMoveDate)s.classMoveDate=prev.classMoveDate;
+  delete s.withdrawDate;delete s.classEnded;delete s._endedFrom;
+  s._updatedAt=now;s._statusUpdatedAt=now;
+  saveSchSnapshot();
+  SD();
+  if((s.group||'저학년')==='사고력'||classSiblings(sid).some(m=>(m.group||'저학년')==='사고력'))trackLinkedWrite(`${dispStuName(sid)} ${lbl} 반 되살리기`);
+  try{closeM('rm');}catch(e){}
+  renderAll();
+  toast(`${dispStuName(sid)} — ${lbl} 반을 되살렸어요${skipped?` (없어진 시간 칸 ${skipped}개는 빠졌어요)`:''}`);
 }
 function renderRMEndClassBtn(sid){
   const el=document.getElementById('rm-endclass-wrap');if(!el)return;
   const s=sid?gS(sid):null;
   const others=s?classSiblings(sid):[];
+  if(s&&s.status==='퇴원'&&s.classEnded){
+    el.style.display='block';
+    el.innerHTML=`<button class="btn" style="width:100%;font-size:12px;background:#ECFDF5;color:#065F46;border:1px solid #6EE7B7;" onclick="restoreEndedClass('${escAttr(sid)}')">↩ ${esc(classLabelOf(s))} 반 되살리기 <span style="font-weight:400;">— 잘못 그만두기 했을 때</span></button>`;
+    return;
+  }
   if(!s||!others.length||s.status==='퇴원'){el.style.display='none';el.innerHTML='';return;}
   const act=others.filter(isActiveStu).map(classLabelOf).join('·');
   el.style.display='block';
