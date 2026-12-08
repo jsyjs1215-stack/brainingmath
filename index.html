@@ -1327,7 +1327,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-04-uni-hide-empty-v108'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-08-consult-unified-v109'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -11463,84 +11463,84 @@ function rPct(){
   return rPctList();
 }
 
+// ═══ v109: 학부모상담 — 사고력·저학년·고학년 상담을 한곳에서 ═══════════════
+// 예전엔 지금 고른 그룹(curS)의 학생만 보여서, 한 아이가 사고력·교과를 같이 다니면 상담이 반마다 따로 저장돼
+// 그룹을 바꿔가며 따로 들어가 봐야 했다. 이제 그룹과 상관없이 전체 학생을 "아이 한 명" 단위(이름 기준)로 묶어 보여주고,
+// 상세 화면에서는 그 아이의 모든 반 상담을 날짜순으로 한 번에 보여준다. 저장 위치(sid)는 그대로라 각 반 동기화는 바뀌지 않는다.
+function pctChildGroups(){
+  const groups={};
+  (D.S||[]).forEach(s=>{
+    if(!s||!s.id)return;
+    const b=dispStuName(s.id);
+    (groups[b]=groups[b]||[]).push(s);
+  });
+  return Object.entries(groups).map(([base,members])=>{
+    const act=members.filter(isActiveStu);
+    // 대표 기록: 지금 보고 있는 그룹의 재원 기록 → 아무 재원 기록 → 가장 최근에 손댄 기록
+    const primary=act.find(m=>(m.group||'저학년')===ActiveGroup)||act[0]||members.slice().sort((a,b)=>(b._updatedAt||0)-(a._updatedAt||0))[0];
+    const status=act.length?'active':(primary.status||'active');
+    return {base,members,primary,status,ids:members.map(m=>m.id)};
+  });
+}
+function pctClassPills(members){
+  const act=members.filter(isActiveStu);
+  const show=act.length?act:members;
+  const order=['사고력','저학년','고학년'];
+  return show.slice().sort((a,b)=>order.indexOf(a.group||'저학년')-order.indexOf(b.group||'저학년')).map(m=>linkProgPill(m.group||'저학년')).join('');
+}
 function rPctList(){
   const consults=D.parentConsult||[];
   const teacher=D.C?.teacherName||'선생님';
-  // 학생별 최신 상담일 집계
-  const byStudent={};
-  consults.forEach(c=>{
-    if(!byStudent[c.sid]||c.date>byStudent[c.sid].lastDate){
-      byStudent[c.sid]={lastDate:c.date,total:0,unread:0};
-    }
-    byStudent[c.sid].total=(byStudent[c.sid].total||0)+1;
-    if(!(c.readBy||[]).includes(teacher))byStudent[c.sid].unread=(byStudent[c.sid].unread||0)+1;
-  });
-
-  // 📌 학생기록/성적관리와 동일하게, 재원생/휴원생/반이동생/특강생/퇴원생을 따로 볼 수 있게 필터 추가
+  const bySid={};
+  consults.forEach(c=>{ if(c&&c.sid)(bySid[c.sid]=bySid[c.sid]||[]).push(c); });
   if(typeof PctStatusFilter==='undefined')window.PctStatusFilter='active';
-  const pStatusMatch=s=>{
-    if(PctStatusFilter==='휴원')return s.status==='휴원';
-    if(PctStatusFilter==='반이동')return s.status==='반이동';
-    if(PctStatusFilter==='특강')return s.status==='특강';
-    if(PctStatusFilter==='퇴원')return s.status==='퇴원';
-    return isActiveStu(s); // 'active' — 휴원/반이동/특강/퇴원 모두 제외, 지금 정규수업을 듣는 학생만
-  };
-  const pLoCnt=curS().filter(s=>s.status==='휴원').length;
-  const pCmCnt=curS().filter(s=>s.status==='반이동').length;
-  const pSpCnt=curS().filter(s=>s.status==='특강').length;
-  const pWdCnt=curS().filter(s=>s.status==='퇴원').length;
-
+  const all=pctChildGroups().filter(g=>g.status!=='퇴원'||g.ids.some(id=>bySid[id]));
+  const cnt=st=>all.filter(g=>g.status===st).length;
+  const stBtn=(key,label,col,n)=>(key!=='active'&&!n)?'':`<button style="flex-shrink:0;padding:6px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PctStatusFilter===key?col:'#fff'};color:${PctStatusFilter===key?'#fff':'var(--muted)'};font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;" onclick="window.PctStatusFilter='${key}';renderAll()">${label} (${n})</button>`;
+  const fBtn=(key,label,col)=>`<button onclick="PCT_FILTER='${key}';renderAll()" style="padding:5px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PCT_FILTER===key?col:'#fff'};color:${PCT_FILTER===key?'#fff':'var(--muted)'};font-size:11px;cursor:pointer;">${label}</button>`;
   let out=`
+  <div style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:var(--rs);padding:7px 11px;margin-bottom:10px;font-size:11.5px;color:#3730A3;">
+    🧩 <b>사고력·저학년·고학년 상담을 한곳에서</b> 봐요 — 위쪽 반 선택과 상관없이 전체 학생이 나오고, 여러 반 다니는 아이는 한 명으로 묶여요.
+  </div>
   <div style="display:flex;gap:7px;margin-bottom:12px;align-items:center;flex-wrap:wrap;">
     <input id="pct-search-input" class="fi" style="flex:1;min-width:140px;" placeholder="🔍 학생 이름 검색" value="${esc(PCT_SEARCH)}" oninput="handleSearch(this,'PCT_SEARCH')">
     <button onclick="openPctModal(null)" style="padding:8px 14px;background:var(--pri2);color:#fff;border:none;border-radius:var(--rs);font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap;"><i class="ti ti-plus"></i> 상담 추가</button>
   </div>
   <div style="display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px;">
-    <button style="flex-shrink:0;padding:6px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PctStatusFilter==='active'?'var(--pri)':'#fff'};color:${PctStatusFilter==='active'?'#fff':'var(--muted)'};font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;" onclick="window.PctStatusFilter='active';renderAll()">재원생 (${curS().filter(isActiveStu).length})</button>
-    ${pLoCnt?`<button style="flex-shrink:0;padding:6px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PctStatusFilter==='휴원'?'#F59E0B':'#fff'};color:${PctStatusFilter==='휴원'?'#fff':'var(--muted)'};font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;" onclick="window.PctStatusFilter='휴원';renderAll()">🟡 휴원생 (${pLoCnt})</button>`:''}
-    ${pCmCnt?`<button style="flex-shrink:0;padding:6px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PctStatusFilter==='반이동'?'#3730A3':'#fff'};color:${PctStatusFilter==='반이동'?'#fff':'var(--muted)'};font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;" onclick="window.PctStatusFilter='반이동';renderAll()">🔀 반이동생 (${pCmCnt})</button>`:''}
-    ${pSpCnt?`<button style="flex-shrink:0;padding:6px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PctStatusFilter==='특강'?'#166534':'#fff'};color:${PctStatusFilter==='특강'?'#fff':'var(--muted)'};font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;" onclick="window.PctStatusFilter='특강';renderAll()">⭐ 특강생 (${pSpCnt})</button>`:''}
-    ${pWdCnt?`<button style="flex-shrink:0;padding:6px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PctStatusFilter==='퇴원'?'#475569':'#fff'};color:${PctStatusFilter==='퇴원'?'#fff':'var(--muted)'};font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;" onclick="window.PctStatusFilter='퇴원';renderAll()">🚪 퇴원생 (${pWdCnt})</button>`:''}
+    ${stBtn('active','재원생','var(--pri)',cnt('active'))}${stBtn('휴원','🟡 휴원생','#F59E0B',cnt('휴원'))}${stBtn('반이동','🔀 반이동','#3730A3',cnt('반이동'))}${stBtn('특강','⭐ 특강생','#166534',cnt('특강'))}${stBtn('퇴원','퇴원생','#475569',cnt('퇴원'))}
   </div>
   <div style="display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap;">
-    <button onclick="PCT_FILTER='all';renderAll()" style="padding:5px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PCT_FILTER==='all'?'var(--pri2)':'#fff'};color:${PCT_FILTER==='all'?'#fff':'var(--muted)'};font-size:11px;cursor:pointer;">전체</button>
-    <button onclick="PCT_FILTER='unread';renderAll()" style="padding:5px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PCT_FILTER==='unread'?'#EF4444':'#fff'};color:${PCT_FILTER==='unread'?'#fff':'var(--muted)'};font-size:11px;cursor:pointer;">미확인</button>
-    <button onclick="PCT_FILTER='mine';renderAll()" style="padding:5px 12px;border-radius:20px;border:1px solid var(--bdr);background:${PCT_FILTER==='mine'?'#8B5CF6':'#fff'};color:${PCT_FILTER==='mine'?'#fff':'var(--muted)'};font-size:11px;cursor:pointer;">내 상담</button>
+    ${fBtn('all','전체','var(--pri2)')}${fBtn('unread','🔴 미확인','#EF4444')}${fBtn('mine','내가 쓴 상담','#8B5CF6')}
   </div>`;
-
-  // 학생 목록 (상담 있는 학생 + 검색)
-  const stuList=curS().filter(s=>pStatusMatch(s)&&korSearch(s.id,PCT_SEARCH));
+  const list=all.filter(g=>g.status===PctStatusFilter&&g.members.some(m=>korSearch(m.id,PCT_SEARCH)));
   const gOrder=['07','1','2','3','4','5','6','m1','m2','m3','h1','h2','h3'];
   let hasAny=false;
-
-  gOrder.forEach(g=>{
-    const gl=stuList.filter(s=>s.grade===g);
+  gOrder.forEach(gr=>{
+    const gl=list.filter(g=>g.primary.grade===gr).map(g=>{
+      const cs=g.ids.flatMap(id=>bySid[id]||[]);
+      const last=cs.reduce((m,c)=>c.date>m?c.date:m,'');
+      const unread=cs.filter(c=>!(c.readBy||[]).includes(teacher)).length;
+      return Object.assign({},g,{cs,last,unread});
+    }).filter(g=>PCT_FILTER==='unread'?g.unread>0:PCT_FILTER==='mine'?g.cs.some(c=>c.createdBy===teacher):true);
     if(!gl.length)return;
-    const filtered=gl.filter(s=>{
-      const b=byStudent[s.id];
-      if(PCT_FILTER==='unread')return b&&b.unread>0;
-      if(PCT_FILTER==='mine')return consults.some(c=>c.sid===s.id&&c.createdBy===teacher);
-      return true;
-    });
-    if(!filtered.length)return;
     hasAny=true;
-    out+=`<div style="font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 6px;">${GL[g]||g}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:4px;">`;
-    filtered.forEach(s=>{
-      const b=byStudent[s.id]||{total:0,unread:0,lastDate:''};
-      const[bg,c]=avc(s.id);
-      out+=`<div onclick="PCT_SID='${esc(s.id)}';renderAll()" style="background:#fff;border:1px solid ${b.unread>0?'#FCA5A5':'var(--bdr)'};border-radius:var(--rs);padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:9px;${b.unread>0?'background:#FFF5F5;':''}">
-        <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:${c};display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0;">${s.id[0]}</div>
+    gl.sort((a,b)=>a.base.localeCompare(b.base,'ko'));
+    out+=`<div style="font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 6px;">${GL[gr]||gr}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-bottom:4px;">`;
+    gl.forEach(g=>{
+      const[bg,c]=avc(g.primary.id);
+      out+=`<div onclick="PCT_SID='${escAttr(g.primary.id)}';renderAll()" style="background:${g.unread>0?'#FFF5F5':'#fff'};border:1px solid ${g.unread>0?'#FCA5A5':'var(--bdr)'};border-radius:var(--rs);padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:9px;">
+        <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:${c};display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0;">${esc(g.base[0]||'?')}</div>
         <div style="min-width:0;flex:1;">
-          <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(dispStuName(s.id))}</div>
-          <div style="font-size:10px;color:var(--muted);">${b.total?`${b.total}건 · 최근 ${b.lastDate.slice(5).replace('-','/')}`:''}</div>
-          ${b.unread>0?`<div style="font-size:10px;color:#DC2626;font-weight:700;">미확인 ${b.unread}건</div>`:''}
+          <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(g.base)}</div>
+          <div style="display:flex;gap:3px;flex-wrap:wrap;margin:2px 0;">${pctClassPills(g.members)}</div>
+          <div style="font-size:10px;color:var(--muted);">${g.cs.length?`${g.cs.length}건 · 최근 ${g.last.slice(5).replace('-','/')}`:'상담 없음'}</div>
+          ${g.unread>0?`<div style="font-size:10px;color:#DC2626;font-weight:700;">미확인 ${g.unread}건</div>`:''}
         </div>
       </div>`;
     });
     out+=`</div>`;
   });
-
   if(!hasAny)out+=`<div class="empty"><i class="ti ti-phone-off"></i>상담 기록이 없습니다.<br><span style="font-size:12px;color:var(--muted);">+ 상담 추가 버튼을 눌러 시작하세요</span></div>`;
   return out;
 }
@@ -11548,8 +11548,12 @@ function rPctList(){
 function rPctDet(sid){
   const s=gS(sid);if(!s)return`<div class="empty">학생 없음</div>`;
   const teacher=D.C?.teacherName||'선생님';
-  const consults=(D.parentConsult||[]).filter(c=>c.sid===sid).sort((a,b)=>b.date.localeCompare(a.date));
+  // v109: 이 아이의 모든 반(사고력·저학년·고학년) 상담을 함께 보여준다
+  const members=allGroupMembersFor(sid);
+  const memberIds=members.map(m=>m.id);
+  const consults=(D.parentConsult||[]).filter(c=>memberIds.includes(c.sid)).sort((a,b)=>b.date.localeCompare(a.date));
   const lastDate=consults.length?consults[0].date:'없음';
+  const multi=members.length>1;
 
   let out=`<button onclick="PCT_SID=null;PCT_SEARCH='';renderAll()" style="display:flex;align-items:center;gap:5px;background:none;border:none;color:var(--pri2);font-size:13px;font-weight:600;margin-bottom:12px;cursor:pointer;padding:3px 0;"><i class="ti ti-arrow-left"></i> 전체 목록</button>
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
@@ -11558,6 +11562,7 @@ function rPctDet(sid){
       <div>
         <div style="font-size:17px;font-weight:700;">${esc(dispStuName(sid))}</div>
         <div style="font-size:11px;color:var(--muted);">${GL[s.grade]||s.grade} · 상담 ${consults.length}건 · 최근: ${lastDate}</div>
+        ${multi?`<div style="display:flex;gap:3px;flex-wrap:wrap;align-items:center;margin-top:3px;">${pctClassPills(members)}<span style="font-size:10px;color:var(--muted);">모든 반 상담을 함께 보여줘요</span></div>`:''}
       </div>
     </div>
     <button onclick="openPctModal('${esc(sid)}')" style="padding:7px 14px;background:var(--pri2);color:#fff;border:none;border-radius:var(--rs);font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;"><i class="ti ti-plus"></i> 상담 추가</button>
@@ -11579,7 +11584,7 @@ function rPctDet(sid){
     out+=`<div style="background:#fff;border:1px solid ${hasHighlight?'#FCA5A5':'var(--bdr)'};border-radius:var(--rs);padding:12px 14px;margin-bottom:10px;${hasHighlight?'border-left:4px solid #DC2626;':''}">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
         <div>
-          <div style="font-size:13px;font-weight:700;color:var(--txt);">${esc(c.title||'상담')}</div>
+          <div style="font-size:13px;font-weight:700;color:var(--txt);display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${esc(c.title||'상담')}${multi?linkProgPill(gS(c.sid)?.group||'저학년'):''}</div>
           <div style="font-size:11px;color:var(--muted);margin-top:2px;">
             📅 ${c.date} &nbsp;|&nbsp; ✍️ ${esc(c.createdBy||'선생님')}
             ${readCount>0?`&nbsp;|&nbsp; 👁 확인 ${readCount}명`:''}
@@ -11588,7 +11593,7 @@ function rPctDet(sid){
         <div style="display:flex;gap:5px;flex-shrink:0;align-items:center;">
           ${!isRead?`<button onclick="markPctRead('${c.id}')" style="font-size:11px;color:#fff;background:#10B981;border:none;border-radius:20px;padding:3px 10px;cursor:pointer;font-weight:600;">✓ 확인</button>`
           :`<span style="font-size:11px;color:#10B981;font-weight:600;">✓ 확인함</span>`}
-          <button onclick="openPctModal('${esc(sid)}','${c.id}')" style="font-size:11px;color:var(--pri2);background:var(--pri-l);border:1px solid #93C5FD;border-radius:20px;padding:3px 9px;cursor:pointer;"><i class="ti ti-edit" style="font-size:10px;"></i></button>
+          <button onclick="openPctModal('${escAttr(c.sid)}','${c.id}')" style="font-size:11px;color:var(--pri2);background:var(--pri-l);border:1px solid #93C5FD;border-radius:20px;padding:3px 9px;cursor:pointer;"><i class="ti ti-edit" style="font-size:10px;"></i></button>
           <button onclick="deletePct('${c.id}')" style="font-size:11px;color:var(--dan);background:var(--dan-l);border:1px solid var(--dan-b);border-radius:20px;padding:3px 9px;cursor:pointer;"><i class="ti ti-trash" style="font-size:10px;"></i></button>
         </div>
       </div>
@@ -11629,7 +11634,15 @@ function openPctModal(sid,cid){
   // 학생 선택 드롭다운 채우기
   const sel=document.getElementById('pct-sid');
   if(sel.tagName==='SELECT'){
-    sel.innerHTML=curS().filter(s=>s.status!=='퇴원').map(s=>`<option value="${esc(s.id)}"${(c?.sid||sid)===s.id?' selected':''}>${s.id} (${GL[s.grade]||s.grade})</option>`).join('');
+    // v109: 사고력·저학년·고학년 전체 학생을 아이 한 명씩 보여줌(지금 보고 있는 반 기록이 기본). 수정할 땐 원래 저장된 반 기록을 그대로 둔다.
+    const want=c?.sid||sid||'';
+    const opts=pctChildGroups().filter(g=>g.status!=='퇴원'||g.ids.includes(want)).map(g=>{
+      const pick=g.ids.includes(want)?want:g.primary.id;
+      const actM=g.members.filter(isActiveStu);
+      const cls=(actM.length?actM:g.members).map(m=>linkProgStyle(m.group||'저학년').label).join('·');
+      return {id:pick,label:`${g.base} (${GL[g.primary.grade]||g.primary.grade||''}) · ${cls}`};
+    }).sort((x,y)=>x.label.localeCompare(y.label,'ko'));
+    sel.innerHTML=opts.map(o=>`<option value="${escAttr(o.id)}"${o.id===want?' selected':''}>${esc(o.label)}</option>`).join('');
   }
   openM('pct-modal');
 }
