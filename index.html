@@ -98,7 +98,7 @@ button,input,textarea,select{font-family:inherit;}
 .ov-note{max-width:160px;line-height:1.4;color:var(--dan);}
 /* BADGE */
 .badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:500;border:1px solid;}
-.b-아이비츠{background:#DBEAFE;color:#1E40AF;border-color:#93C5FD;}
+.b-아이비츠{background:#DBEAFE;color:#1E40AF;border-color:#93C5FD;}.b-개념유형{background:#DBEAFE;color:#1E40AF;border-color:#93C5FD;}
 .b-아리수{background:#DCFCE7;color:#14532D;border-color:#86EFAC;}
 .b-최상위{background:#EDE9FE;color:#4C1D95;border-color:#C4B5FD;}
 .b-최상위수학{background:#EDE9FE;color:#4C1D95;border-color:#C4B5FD;}
@@ -129,7 +129,7 @@ button,input,textarea,select{font-family:inherit;}
 .b-me{background:#E0F2FE;color:#075985;border-color:#7DD3FC;font-size:10px;padding:1px 5px;}
 .b-sms{background:#FEF9C3;color:#854D0E;border-color:#FDE047;font-size:10px;padding:1px 5px;}
 /* STRIPS */
-.strip-아이비츠{background:#3B82F6;}.strip-아리수{background:#22C55E;}.strip-최상위{background:#8B5CF6;}.strip-최상위수학{background:#8B5CF6;}.strip-자체교재{background:#F59E0B;}.strip-개념완성{background:#EC4899;}.strip-기타{background:#94A3B8;}
+.strip-아이비츠{background:#3B82F6;}.strip-개념유형{background:#3B82F6;}.strip-아리수{background:#22C55E;}.strip-최상위{background:#8B5CF6;}.strip-최상위수학{background:#8B5CF6;}.strip-자체교재{background:#F59E0B;}.strip-개념완성{background:#EC4899;}.strip-기타{background:#94A3B8;}
 .strip-팩토{background:#3B82F6;}.strip-수학이재밌어{background:#22C55E;}.strip-필즈{background:#8B5CF6;}.strip-기타교재{background:#94A3B8;}
 .strip-쎈{background:#6366F1;}.strip-개념원리{background:#F43F5E;}.strip-RPM{background:#10B981;}.strip-체크체크{background:#EAB308;}.strip-개념연산SOS{background:#FB923C;}.strip-수학의바이블{background:#0EA5E9;}
 /* ADD BTN */
@@ -504,7 +504,7 @@ button,input,textarea,select{font-family:inherit;}
     <div class="fg"><label class="flbl">오늘 수업 교재</label>
       <select class="fsel" id="em-sess-subj" onchange="onSessSubjChange()">
         <option value="">교재 선택</option>
-        <option>아이비츠</option><option>아리수</option><option>최상위</option>
+        <option>개념+유형</option><option>아리수</option><option>최상위</option>
         <option>자체교재</option><option>개념완성</option><option>기타</option>
       </select>
     </div>
@@ -560,7 +560,7 @@ button,input,textarea,select{font-family:inherit;}
   <div id="ut-detail" style="display:none;padding:6px 11px 4px;">
         <div class="frow" style="margin-bottom:8px;">
           <select class="fsel" id="ut-type" onchange="togUTLevel()">
-            <option>아리수 단원평가</option><option>아이비츠 단원평가</option><option>기타 평가</option>
+            <option>아리수 단원평가</option><option>개념+유형 단원평가</option><option>기타 평가</option><option>아이비츠 단원평가</option>
           </select>
           <select class="fsel" id="ut-level"><option>Lv.1</option><option>Lv.2</option><option>Lv.3</option></select>
         </div>
@@ -1011,7 +1011,7 @@ button,input,textarea,select{font-family:inherit;}
     <div class="prog-sel">
       <select id="rm-prog-series" onchange="updateProgLevel('rm')">
         <option value="">교재 선택</option>
-        <option>아리수</option><option>아이비츠</option><option>개념완성</option><option>최상위수학</option><option>자체교재</option>
+        <option>아리수</option><option>개념+유형</option><option>개념완성</option><option>최상위수학</option><option>자체교재</option><option>아이비츠</option>
       </select>
       <select id="rm-prog-level" onchange="updateProgUnit('rm')"><option value="">권/레벨</option></select>
       <select id="rm-prog-unit"><option value="">단원/호</option></select>
@@ -1327,7 +1327,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-08-consult-unified-v109'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-09-gaenyum-yuhyung-v110'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -1646,6 +1646,7 @@ function DEFAULT_BOOK_INV(){
     '팩토':_invUnitsForLevels(bookLv['팩토'],12),
     '수학이재밌어':_invUnitsForLevels(bookLv['수학이재밌어'],12),
     '필즈':Object.fromEntries(FIELDS_STAGES.map(s=>[s,{stock:0}])),
+    '개념+유형':{'3-1':{stock:0},'3-1 응용파워':{stock:0},'3-2':{stock:0},'3-2 응용파워':{stock:0},'4-1':{stock:0},'4-1 응용파워':{stock:0},'4-2':{stock:0},'4-2 응용파워':{stock:0},'5-1':{stock:0},'5-1 응용파워':{stock:0},'5-2':{stock:0},'5-2 응용파워':{stock:0},'6-1':{stock:0},'6-1 응용파워':{stock:0},'6-2':{stock:0},'6-2 응용파워':{stock:0}},
     '아이비츠':{'3-1':{stock:0},'3-2':{stock:0},'4-1':{stock:0},'4-2':{stock:0},'5-1':{stock:0},'5-2':{stock:0},'6-1':{stock:0},'6-2':{stock:0}},
     '최상위수학':{'3-1':{stock:0},'3-2':{stock:0},'4-1':{stock:0},'4-2':{stock:0},'5-1':{stock:0},'5-2':{stock:0},'6-1':{stock:0},'6-2':{stock:0}},
     '개념완성':{...Object.fromEntries(['4-1','4-2','5-1','5-2','6-1','6-2'].flatMap(base=>[[base,{stock:0}],[`${base} 워크북1`,{stock:0}],[`${base} 워크북2`,{stock:0}],[`${base} 워크북3`,{stock:0}]]))},
@@ -1708,6 +1709,7 @@ const ATL={100:'PERFECT',90:'우수',80:'보통',70:'미흡',60:'보충필요'};
 const ATC={100:'#22C55E',90:'#3B82F6',80:'#F59E0B',70:'#8B5CF6',60:'#EF4444'};
 const WD=['일','월','화','수','목','금','토'];
 const CURR_OPTS={
+  '개념+유형':['개념+유형3-1','개념+유형3-1 응용파워','개념+유형3-2','개념+유형3-2 응용파워','개념+유형4-1','개념+유형4-1 응용파워','개념+유형4-2','개념+유형4-2 응용파워','개념+유형5-1','개념+유형5-1 응용파워','개념+유형5-2','개념+유형5-2 응용파워','개념+유형6-1','개념+유형6-1 응용파워','개념+유형6-2','개념+유형6-2 응용파워'],
   '아이비츠':['아이비츠3-1','아이비츠3-1 복습책','아이비츠3-1 평가책','아이비츠3-1 학습지','아이비츠3-2','아이비츠3-2 복습책','아이비츠3-2 평가책','아이비츠3-2 학습지','아이비츠4-1','아이비츠4-1 복습책','아이비츠4-1 평가책','아이비츠4-2','아이비츠4-2 복습책','아이비츠5-1','아이비츠5-2','아이비츠6-1','아이비츠6-2'],
   '아리수':['아리수1-1','아리수1-2','아리수1-3','아리수1-4','아리수1-5','아리수1-6','아리수2-1','아리수2-2','아리수2-3','아리수2-4','아리수2-5','아리수2-6','아리수3-1','아리수3-2','아리수3-3','아리수3-4','아리수3-5','아리수3-6'],
   '최상위':['최상위3-1','최상위3-2','최상위4-1','최상위4-2','최상위5-1','최상위5-2','최상위6-1','최상위6-2'],
@@ -2362,9 +2364,9 @@ function gS(id){return D.S.find(s=>s.id===id);}
 // 오늘 시간표·수업카드 등 "현재 활성 학생만" 걸러내는 모든 곳에서 공통으로 사용.
 const INACTIVE_STATUSES=['퇴원','휴원','반이동','특강'];
 function isActiveStu(s){return !!s&&!INACTIVE_STATUSES.includes(s.status);}
-const KNOWN_SUBJECTS=['아이비츠','아리수','최상위','자체교재','개념완성','쎈','개념원리','RPM','체크체크','개념연산SOS','수학의바이블','최상위수학','팩토','수학이재밌어','필즈','기타교재'];
-function sC(s){return KNOWN_SUBJECTS.includes(s)?`b-${s}`:'b-기타';}
-function stC(s){return KNOWN_SUBJECTS.includes(s)?`strip-${s}`:'strip-기타';}
+const KNOWN_SUBJECTS=['개념+유형','아이비츠','아리수','최상위','자체교재','개념완성','쎈','개념원리','RPM','체크체크','개념연산SOS','수학의바이블','최상위수학','팩토','수학이재밌어','필즈','기타교재'];
+function sC(s){return KNOWN_SUBJECTS.includes(s)?`b-${String(s).replace(/\+/g,'')}`:'b-기타';}
+function stC(s){return KNOWN_SUBJECTS.includes(s)?`strip-${String(s).replace(/\+/g,'')}`:'strip-기타';}
 // 기본교재는 한 학생이 여러 권을 동시에 진행할 수도 있어 배열(subjects)로 저장한다. 이 기능이
 // 생기기 전 예전 기록은 단일 subject/curriculum 필드로 저장돼있으므로, 어느 쪽이든 항상 배열처럼
 // 다룰 수 있게 정규화한다 — r.newBook의 nbArr()과 같은 패턴.
@@ -4154,6 +4156,51 @@ function openClassTransferToHigh(sid){
   setRMGroup('고학년');
   toast(`${sid} — 담임·반이름·시간표를 확인하고 저장하면 고학년으로 이동됩니다`);
 }
+// ═══ v110: 아이비츠 단종 → 개념+유형 일괄 변경 ═══════════════════════
+// 학생관리의 기본 교재·현재 진도·요일별 고정 교재에 남아 있는 "아이비츠"를 "개념+유형"으로 바꾼다(권 번호는 그대로:
+// 아이비츠3-2 → 개념+유형3-2). 지금까지의 수업 기록(그날 그날 적은 교재)은 그때 실제로 쓴 책이므로 절대 건드리지 않는다.
+function ibitsTargets(){
+  return (D.S||[]).filter(s=>s&&s.status!=='퇴원'&&(s.group||'저학년')!=='사고력'&&(
+    JSON.stringify([s.subject||'',s.curriculum||'',s.subjects||[],s.progress||{}]).includes('아이비츠')||
+    JSON.stringify((D.dayDefs||{})[s.id]||{}).includes('아이비츠')));
+}
+function ibitsConv(v){
+  if(typeof v==='string')return v.split('아이비츠').join('개념+유형');
+  if(Array.isArray(v))return v.map(ibitsConv);
+  if(v&&typeof v==='object'){const o={};Object.keys(v).forEach(k=>o[k]=k==='_u'?v[k]:ibitsConv(v[k]));return o;}
+  return v;
+}
+function rIbitsSwitchBox(){
+  if(ActiveGroup==='사고력')return'';
+  const list=ibitsTargets();
+  if(!list.length)return'';
+  return `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:var(--rs);padding:10px 12px;margin-bottom:10px;">
+    <div style="font-size:13px;font-weight:800;color:#1E40AF;">📘 아이비츠 단종 → 개념+유형으로 바꾸기 (${list.length}명)</div>
+    <div style="font-size:11px;color:#1E3A8A;margin:3px 0 7px;line-height:1.5;">기본 교재·현재 진도·요일별 고정 교재에 아직 "아이비츠"가 남아 있는 학생이에요. 권 번호는 그대로 바뀌어요(아이비츠3-2 → 개념+유형3-2). 지금까지의 수업 기록은 바뀌지 않아요.<br><span style="color:#64748B;">${list.map(s=>esc(dispStuName(s.id))+((s.group||'저학년')==='고학년'?'(고학년)':'')).join(', ')}</span></div>
+    <button onclick="switchIbitsToGaenyum()" style="padding:7px 14px;border-radius:20px;border:none;background:#1D4ED8;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📘 ${list.length}명 모두 개념+유형으로 바꾸기</button>
+  </div>`;
+}
+function switchIbitsToGaenyum(){
+  const list=ibitsTargets();
+  if(!list.length){toast('바꿀 학생이 없어요');return;}
+  if(!confirm(`${list.length}명의 기본 교재·현재 진도·요일별 고정 교재를 "아이비츠" → "개념+유형"으로 바꿀까요?\n\n※ 권 번호는 그대로 (아이비츠3-2 → 개념+유형3-2)\n※ 지금까지의 수업 기록은 바뀌지 않습니다.\n※ 권이 다른 아이는 바꾼 뒤 학생관리에서 고쳐주세요.\n\n${list.map(s=>dispStuName(s.id)+((s.group||'저학년')==='고학년'?'(고학년)':'')).join(', ')}`))return;
+  const now=Date.now();
+  list.forEach(s=>{
+    if(s.subject)s.subject=ibitsConv(s.subject);
+    if(s.curriculum)s.curriculum=ibitsConv(s.curriculum);
+    if(Array.isArray(s.subjects)){
+      const seen=new Set();
+      // 이미 개념+유형 책을 따로 시작한 아이(예: 개념+유형4-1)는 옛 아이비츠 항목을 바꿔서 하나 더 만들지 않고 뺀다
+      const hasGae=s.subjects.some(x=>x&&x.subject==='개념+유형');
+      const src=hasGae?s.subjects.filter(x=>!(x&&(x.subject==='아이비츠'||String(x.curriculum||'').startsWith('아이비츠')))):s.subjects;
+      s.subjects=ibitsConv(src).filter(x=>{const k=(x&&x.subject||'')+'|'+(x&&x.curriculum||'');if(seen.has(k))return false;seen.add(k);return true;});
+    }
+    if(s.progress)s.progress=ibitsConv(s.progress);
+    if(D.dayDefs&&D.dayDefs[s.id]){D.dayDefs[s.id]=ibitsConv(D.dayDefs[s.id]);D.dayDefs[s.id]._u=now;}
+    s._updatedAt=now;
+  });
+  SD();renderAll();toast(`📘 ${list.length}명을 개념+유형으로 바꿨어요`);
+}
 // ═══ STUDENT MANAGER ══════════════════════
 function rMgr(){
   let list=curS();
@@ -4166,7 +4213,7 @@ function rMgr(){
   if(StuGrade!=='전체')list=list.filter(s=>s.grade===StuGrade);
   if(StuSearch)list=list.filter(s=>korSearch(s.id,StuSearch));
   const grades=['전체','07','1','2','3','4','5','6','m1','m2','m3','h1','h2','h3'];
-  let out=rClassTransferInbox();
+  let out=rClassTransferInbox()+rIbitsSwitchBox();
   out+=`<div style="display:flex;gap:6px;margin-bottom:6px;">
     <button style="flex:1;padding:7px;border-radius:var(--rs);border:1px solid var(--bdr);background:${StuStatusFilter==='active'?'var(--pri)':'#fff'};color:${StuStatusFilter==='active'?'#fff':'var(--muted)'};font-size:12px;cursor:pointer;" onclick="window.StuStatusFilter='active';renderAll()">재원생 (${curS().filter(isActiveStu).length}명)</button>
     <button style="flex:1;padding:7px;border-radius:var(--rs);border:1px solid var(--bdr);background:${StuStatusFilter==='휴원'?'#F59E0B':'#fff'};color:${StuStatusFilter==='휴원'?'#fff':'var(--muted)'};font-size:12px;cursor:pointer;" onclick="window.StuStatusFilter='휴원';renderAll()">휴원생 (${curS().filter(s=>s.status==='휴원').length}명)</button>
@@ -7892,7 +7939,7 @@ function adjustInvStockFuzzy(brand,title,delta){
 // 거쳐야 정확한 재고 항목을 찾는다. 자체교재·개념원리·개념연산SOS·수학의바이블은 재고관리에 해당
 // 브랜드가 아직 없어서 매핑이 없음(그런 교재는 지금처럼 자유 입력만 가능하고 재고는 연동 안 됨).
 const EM_SUBJ_TO_INV_BRAND={
-  '아이비츠':'아이비츠','아리수':'아리수','최상위':'최상위수학','개념완성':'개념완성','기타':'기타교재',
+  '개념+유형':'개념+유형','아이비츠':'아이비츠','아리수':'아리수','최상위':'최상위수학','개념완성':'개념완성','기타':'기타교재',
   '쎈':'쎈','RPM':'RPM','체크체크':'체크체크','최상위수학':'최상위수학',
 };
 // 원장님이 교재관리에서 새 브랜드를 추가하면, 위 매핑에 없어도 그 브랜드명 그대로 "새 책 시작"
@@ -7906,7 +7953,7 @@ function resolveEmInvBrand(subj){
 function getExtraInvBrandsForEM(baseList){
   // 이 그룹의 기본 목록이 이미 가리키는 재고 브랜드만 "이미 있음"으로 친다 — 다른 그룹 전용 브랜드
   // (저학년의 쎈·RPM·체크체크, 고학년의 아리수·아이비츠 등)도 선택지에 나오게 하려면 이렇게 해야 한다.
-  const covered=new Set(baseList.flatMap(s=>[s,EM_SUBJ_TO_INV_BRAND[s]].filter(Boolean)));
+  const covered=new Set([...baseList.flatMap(s=>[s,EM_SUBJ_TO_INV_BRAND[s]].filter(Boolean)),...RETIRED_SUBJECTS]);
   // 재고 목록의 구분선용 가짜 브랜드("-----초등교과-----" 등)는 실제 교재가 아니므로 제외
   return sortBookBrands(Object.keys(getBookInv()).filter(b=>b&&!/^-{3,}/.test(b))).filter(b=>!covered.has(b));
 }
@@ -8093,7 +8140,7 @@ let InvOpenBrands={};
 function toggleInvBrand(brand){InvOpenBrands[brand]=!InvOpenBrands[brand];renderAll();}
 // 사고력 교재 → 초등과정 교재 → 중등과정 교재 → 기타 순으로 눈에 익은 순서로 보여주기 위한 고정 순서.
 // 여기 없는 브랜드(새로 추가한 브랜드 등)는 이 목록 뒤에 가나다순으로 자동으로 붙는다.
-const BOOK_BRAND_ORDER=['수학이재밌어','팩토','필즈','소마셈','브레이닝수학','팩토타임키즈','아리수','아이비츠','최상위수학','개념완성','체크체크','절대강자','RPM','쎈','기타교재'];
+const BOOK_BRAND_ORDER=['수학이재밌어','팩토','필즈','소마셈','브레이닝수학','팩토타임키즈','아리수','개념+유형','아이비츠','최상위수학','개념완성','체크체크','절대강자','RPM','쎈','기타교재'];
 function sortBookBrands(brands){
   const customOrder=(D.bookInvBrandOrder||[]).filter(b=>brands.includes(b));
   if(customOrder.length){
@@ -9063,6 +9110,7 @@ function parseBillSheetBook(raw){
   if((m=s.match(/^팩토\s*(\d+-\d+)$/)))return[{subject:'팩토',title:`팩토 ${m[1]}`,kind:'main'}];
   if((m=s.match(/^필즈\s*(.+)$/)))return[{subject:'필즈',title:`필즈 ${m[1]}`,kind:'main'}];
   if((m=s.match(/^성냥개비(?:\s*퍼즐)?\s*(\d+)$/)))return[{subject:'성냥개비',title:`성냥개비 ${m[1]}`,kind:'main'}];
+  if((m=s.match(/^개념\s*\+?\s*유형\s*(\d+-\d+)$/)))return[{subject:'개념+유형',title:`개념+유형${m[1]}`,kind:'main'}];
   if((m=s.match(/^(아리수|아이비츠|쎈|개념원리)\s*(\d+-\d+)$/)))return[{subject:m[1],title:`${m[1]}${m[2]}`,kind:'main'}];
   return[{subject:'',title:s,kind:'main'}];
 }
@@ -10868,18 +10916,26 @@ function hasSlotDefs(sid,day){
 }
 
 // RM 모달 내 요일별+시간대별 설정 렌더링
-const SUBJLIST_LOW=['아이비츠','아리수','최상위','자체교재','개념완성','기타'];
+// v110: 아이비츠가 단종되어 개념+유형(디딤돌)으로 바뀜. 아이비츠는 새로 고르는 목록에서는 빼되, 예전 기록·설정에
+// 아이비츠가 들어 있으면 그 값이 사라지지 않도록 목록 맨 끝에 "(예전 교재)"로 남겨둔다(RETIRED_SUBJECTS).
+const SUBJLIST_LOW=['개념+유형','아리수','최상위','자체교재','개념완성','기타'];
+const RETIRED_SUBJECTS=['아이비츠'];
 const SUBJLIST_HIGH=['쎈','개념원리','RPM','체크체크','개념연산SOS','수학의바이블','개념완성','최상위수학','기타'];
 function subjListForGroup(group){ return group==='고학년'?SUBJLIST_HIGH:group==='사고력'?SUBJLIST_SAGO:SUBJLIST_LOW; }
 // 그 그룹에서 쓰는 담당 선생님 후보 목록 (요일별 고정설정의 담임 드롭다운에서 사용)
 function teacherListForGroup(group){ return group==='고학년'?TEACHERS_HIGH:group==='사고력'?TEACHERS_SAGO:[]; }
-function subjOpts(val,group){return subjListForGroup(group||ActiveGroup).map(o=>`<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('');}
+function subjOpts(val,group){
+  const g=group||ActiveGroup;
+  const base=subjListForGroup(g).map(o=>`<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('');
+  if(g==='사고력')return base;
+  return base+RETIRED_SUBJECTS.filter(o=>!subjListForGroup(g).includes(o)).map(o=>`<option value="${o}"${o===val?' selected':''}>${o} (예전 교재)</option>`).join('');
+}
 function progSeriesOptsFor(group){
   // 📌 사고력은 "오늘 진행 교재"와 똑같이 교재관리(공용 교재 목록)에 등록된 브랜드를 전부 보여준다
   // (예전엔 팩토·수학이재밌어·필즈·기타교재 4가지로 고정돼 있어서, 새로 등록한 책은 여기서 고를 수 없었다).
   const keys=group==='고학년'?['쎈','개념원리','RPM','체크체크','개념연산SOS','수학의바이블','개념완성','최상위수학']
             :group==='사고력'?sortBookBrands(Object.keys(getBookInv()).filter(b=>b&&!/^-{3,}/.test(b)))
-            :['아리수','아이비츠','개념완성','최상위수학','자체교재'];
+            :['아리수','개념+유형','개념완성','최상위수학','자체교재','아이비츠'];
   return '<option value="">교재 선택</option>'+keys.map(k=>`<option>${k}</option>`).join('');
 }
 // 학생 등록/수정 화면의 시간표 체크칸(#sg-요일-슬롯)에서, 아직 저장하지 않았어도 지금 화면에서
@@ -11871,7 +11927,7 @@ function rGradeRange(){
     <button onclick="RANGE_RETURN_TAB='grade';setTab('merange')" style="margin-left:auto;padding:8px 16px;background:#042C53;color:#fff;border:none;border-radius:var(--rs);font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;"><i class="ti ti-printer"></i> 범위표 인쇄</button>
   </div>
   <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:var(--rs);padding:9px 12px;font-size:11.5px;color:#92400E;margin-bottom:12px;line-height:1.6;">
-    💡 아이들이 지금 나가는 진도를 보고 범위를 자동으로 잡아줘요. <b>아리수</b>는 지금 나가는 권의 바로 앞 권까지(예: 1-5 진행 → 아리수 1-4), <b>그 외 교재</b>(아이비츠·개념유형 등)는 지금 나가는 권까지 자동이고 <b>단원은 직접 선택</b>합니다. 자동 범위가 맞지 않으면 "직접 입력"칸에 적으면 그 값이 우선 적용돼요.
+    💡 아이들이 지금 나가는 진도를 보고 범위를 자동으로 잡아줘요. <b>아리수</b>는 지금 나가는 권의 바로 앞 권까지(예: 1-5 진행 → 아리수 1-4), <b>그 외 교재</b>(개념+유형·아이비츠·개념유형 등)는 지금 나가는 권까지 자동이고 <b>단원은 직접 선택</b>합니다. 자동 범위가 맞지 않으면 "직접 입력"칸에 적으면 그 값이 우선 적용돼요.
   </div>`;
   if(!items.length)return out+`<div class="empty"><i class="ti ti-search"></i>재원생이 없습니다</div>`;
   gOrder.forEach(g=>{
@@ -16368,7 +16424,7 @@ function printHandover(){
       *{box-sizing:border-box;margin:0;padding:0;}
       body{font-family:-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#1a1a1a;font-size:13px;padding:20px;}
       .badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:500;border:1px solid;}
-      .b-아이비츠{background:#DBEAFE;color:#1E40AF;border-color:#93C5FD;}
+      .b-아이비츠{background:#DBEAFE;color:#1E40AF;border-color:#93C5FD;}.b-개념유형{background:#DBEAFE;color:#1E40AF;border-color:#93C5FD;}
       .b-아리수{background:#DCFCE7;color:#14532D;border-color:#86EFAC;}
       .b-최상위{background:#EDE9FE;color:#4C1D95;border-color:#C4B5FD;}
       .b-자체교재{background:#FEF3C7;color:#92400E;border-color:#FCD34D;}
@@ -16566,6 +16622,7 @@ const PROG_OPTS = {
     'Lv.2': ['1호','2호','3호','4호','5호','6호'],
     'Lv.3': ['1호','2호','3호','4호','5호','6호'],
   },
+  '개념+유형': {'3-1': ['1단원','2단원','3단원','4단원','5단원','6단원'],'3-2': ['1단원','2단원','3단원','4단원','5단원','6단원'],'4-1': ['1단원','2단원','3단원','4단원','5단원','6단원'],'4-2': ['1단원','2단원','3단원','4단원','5단원','6단원'],'5-1': ['1단원','2단원','3단원','4단원','5단원','6단원'],'5-2': ['1단원','2단원','3단원','4단원','5단원','6단원'],'6-1': ['1단원','2단원','3단원','4단원','5단원','6단원'],'6-2': ['1단원','2단원','3단원','4단원','5단원','6단원']},
   '아이비츠': {
     '3-1': ['1단원','2단원','3단원','4단원','5단원','6단원'],
     '3-2': ['1단원','2단원','3단원','4단원','5단원','6단원'],
@@ -18812,7 +18869,7 @@ const COURSE_ONLY_R_FIELDS=['unitTest','slotData','_af','_afDate','_afText','_ph
 // ⚠ curriculum/sessionSubject는 사고력 진도 입력(saveSagoProgress)도 정상적으로 쓰는 "공용" 필드라
 // COURSE_ONLY_R_FIELDS처럼 무조건 지울 수는 없다 — 다만 그 값 자체가 "아리수1-6"처럼 저학년(교과)
 // 전용 교재 브랜드로 시작하면, 사고력 쪽에서는 절대 나올 수 없는 값이므로 이때만 걸러낸다.
-const COURSE_ONLY_BRANDS=['아리수','최상위수학','최상위','아이비츠','개념완성','쎈','개념원리','RPM','체크체크','개념연산SOS','수학의바이블'];
+const COURSE_ONLY_BRANDS=['아리수','최상위수학','최상위','개념+유형','개념유형','아이비츠','개념완성','쎈','개념원리','RPM','체크체크','개념연산SOS','수학의바이블'];
 function isCourseOnlyBrandValue(v){ return typeof v==='string'&&COURSE_ONLY_BRANDS.some(b=>v.startsWith(b)); }
 function sanitizeSagoRec(rec){
   const out={};
@@ -19397,7 +19454,7 @@ init();
   </div>
   <div class="frow" style="margin-bottom:8px;">
     <select class="fsel" id="uti-type" onchange="togUTIType()">
-      <option>아리수 단원평가</option><option>아이비츠 단원평가</option><option>기타 평가</option>
+      <option>아리수 단원평가</option><option>개념+유형 단원평가</option><option>기타 평가</option><option>아이비츠 단원평가</option>
     </select>
     <select class="fsel" id="uti-level"><option>Lv.1</option><option>Lv.2</option><option>Lv.3</option></select>
   </div>
