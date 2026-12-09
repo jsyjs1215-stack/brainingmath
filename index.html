@@ -560,7 +560,7 @@ button,input,textarea,select{font-family:inherit;}
   <div id="ut-detail" style="display:none;padding:6px 11px 4px;">
         <div class="frow" style="margin-bottom:8px;">
           <select class="fsel" id="ut-type" onchange="togUTLevel()">
-            <option>아리수 단원평가</option><option>개념+유형 단원평가</option><option>기타 평가</option><option>아이비츠 단원평가</option>
+            <option>아리수 단원평가</option><option>개념+유형 단원평가</option><option>기타 평가</option>
           </select>
           <select class="fsel" id="ut-level"><option>Lv.1</option><option>Lv.2</option><option>Lv.3</option></select>
         </div>
@@ -1011,7 +1011,7 @@ button,input,textarea,select{font-family:inherit;}
     <div class="prog-sel">
       <select id="rm-prog-series" onchange="updateProgLevel('rm')">
         <option value="">교재 선택</option>
-        <option>아리수</option><option>개념+유형</option><option>개념완성</option><option>최상위수학</option><option>자체교재</option><option>아이비츠</option>
+        <option>아리수</option><option>개념+유형</option><option>개념완성</option><option>최상위수학</option><option>자체교재</option>
       </select>
       <select id="rm-prog-level" onchange="updateProgUnit('rm')"><option value="">권/레벨</option></select>
       <select id="rm-prog-unit"><option value="">단원/호</option></select>
@@ -1327,7 +1327,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-09-gaenyum-yuhyung-v110'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-09-ibits-records-v112'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -1647,7 +1647,6 @@ function DEFAULT_BOOK_INV(){
     '수학이재밌어':_invUnitsForLevels(bookLv['수학이재밌어'],12),
     '필즈':Object.fromEntries(FIELDS_STAGES.map(s=>[s,{stock:0}])),
     '개념+유형':{'3-1':{stock:0},'3-1 응용파워':{stock:0},'3-2':{stock:0},'3-2 응용파워':{stock:0},'4-1':{stock:0},'4-1 응용파워':{stock:0},'4-2':{stock:0},'4-2 응용파워':{stock:0},'5-1':{stock:0},'5-1 응용파워':{stock:0},'5-2':{stock:0},'5-2 응용파워':{stock:0},'6-1':{stock:0},'6-1 응용파워':{stock:0},'6-2':{stock:0},'6-2 응용파워':{stock:0}},
-    '아이비츠':{'3-1':{stock:0},'3-2':{stock:0},'4-1':{stock:0},'4-2':{stock:0},'5-1':{stock:0},'5-2':{stock:0},'6-1':{stock:0},'6-2':{stock:0}},
     '최상위수학':{'3-1':{stock:0},'3-2':{stock:0},'4-1':{stock:0},'4-2':{stock:0},'5-1':{stock:0},'5-2':{stock:0},'6-1':{stock:0},'6-2':{stock:0}},
     '개념완성':{...Object.fromEntries(['4-1','4-2','5-1','5-2','6-1','6-2'].flatMap(base=>[[base,{stock:0}],[`${base} 워크북1`,{stock:0}],[`${base} 워크북2`,{stock:0}],[`${base} 워크북3`,{stock:0}]]))},
     '체크체크':{'1-1':{stock:0},'1-2':{stock:0},'2-1':{stock:0},'2-2':{stock:0},'3-1':{stock:0},'3-2':{stock:0}},
@@ -1710,7 +1709,6 @@ const ATC={100:'#22C55E',90:'#3B82F6',80:'#F59E0B',70:'#8B5CF6',60:'#EF4444'};
 const WD=['일','월','화','수','목','금','토'];
 const CURR_OPTS={
   '개념+유형':['개념+유형3-1','개념+유형3-1 응용파워','개념+유형3-2','개념+유형3-2 응용파워','개념+유형4-1','개념+유형4-1 응용파워','개념+유형4-2','개념+유형4-2 응용파워','개념+유형5-1','개념+유형5-1 응용파워','개념+유형5-2','개념+유형5-2 응용파워','개념+유형6-1','개념+유형6-1 응용파워','개념+유형6-2','개념+유형6-2 응용파워'],
-  '아이비츠':['아이비츠3-1','아이비츠3-1 복습책','아이비츠3-1 평가책','아이비츠3-1 학습지','아이비츠3-2','아이비츠3-2 복습책','아이비츠3-2 평가책','아이비츠3-2 학습지','아이비츠4-1','아이비츠4-1 복습책','아이비츠4-1 평가책','아이비츠4-2','아이비츠4-2 복습책','아이비츠5-1','아이비츠5-2','아이비츠6-1','아이비츠6-2'],
   '아리수':['아리수1-1','아리수1-2','아리수1-3','아리수1-4','아리수1-5','아리수1-6','아리수2-1','아리수2-2','아리수2-3','아리수2-4','아리수2-5','아리수2-6','아리수3-1','아리수3-2','아리수3-3','아리수3-4','아리수3-5','아리수3-6'],
   '최상위':['최상위3-1','최상위3-2','최상위4-1','최상위4-2','최상위5-1','최상위5-2','최상위6-1','최상위6-2'],
   '자체교재':['자체교재','자체교재+연산프린트','자체교재+오답'],
@@ -2854,7 +2852,7 @@ function resumeUTPending(){
   if(!s)return;
   document.getElementById('ut-chk').checked=true;
   togUT();
-  if(s._utPendingType)document.getElementById('ut-type').value=s._utPendingType;
+  if(s._utPendingType){const _ut=document.getElementById('ut-type');ensureSelOpt(_ut,s._utPendingType);_ut.value=s._utPendingType;}
   if(s._utPendingLevel)document.getElementById('ut-level').value=s._utPendingLevel;
   if(s._utPendingNumber)document.getElementById('ut-num').value=s._utPendingNumber;
   togUTLevel();
@@ -4170,20 +4168,62 @@ function ibitsConv(v){
   if(v&&typeof v==='object'){const o={};Object.keys(v).forEach(k=>o[k]=k==='_u'?v[k]:ibitsConv(v[k]));return o;}
   return v;
 }
+// v112: 학생 설정만 바꾸면 이번 주에 이미 만들어진 수업 기록(한눈에보기에 나오는 것)은 그대로 아이비츠로 남아 있었다.
+// 단종 주(2026-12-07 월요일)부터의 수업 기록은 "교재 칸"(오늘 교재·교과 진행·시간대별 교재)만 개념+유형으로 바꾼다.
+// 선생님이 적은 특이사항·숙제 글은 그때 실제로 적은 내용이라 건드리지 않고, 그 이전 기록도 그대로 둔다.
+const IBITS_CUTOVER='2026-12-07';
+const IBITS_REC_FIELDS=['sessionSubject','curriculum','subject','books'];
+function ibitsRecHas(r){
+  if(!r)return false;
+  const pick=o=>IBITS_REC_FIELDS.map(f=>o&&o[f]);
+  return JSON.stringify([pick(r),Object.values(r.slotData||{}).map(pick)]).includes('아이비츠');
+}
+function ibitsRecTargets(){
+  const out=[];
+  Object.keys(D.R||{}).filter(dt=>dt>=IBITS_CUTOVER).forEach(dt=>{
+    Object.entries(D.R[dt]||{}).forEach(([sid,r])=>{
+      const s=gS(sid);
+      if(s&&(s.group||'저학년')!=='사고력'&&ibitsRecHas(r))out.push({dt,sid});
+    });
+  });
+  return out;
+}
+// 이 아이의 개념+유형 책이 하나뿐이면 그 권을 쓴다(예: 박시환은 이미 개념+유형4-1 → 옛 아이비츠3-2를 3-2로 바꾸지 않음)
+function ibitsCurrFor(sid,v){
+  const conv=ibitsConv(v);
+  const s=gS(sid);
+  const mine=[...new Set(stuSubjects(s).filter(x=>x&&x.subject==='개념+유형'&&x.curriculum).map(x=>x.curriculum))];
+  return (typeof v==='string'&&v.includes('아이비츠')&&mine.length===1)?mine[0]:conv;
+}
+function ibitsConvRec(sid,o){
+  if(!o)return;
+  IBITS_REC_FIELDS.forEach(f=>{
+    if(o[f]==null)return;
+    if(f==='curriculum')o[f]=ibitsCurrFor(sid,o[f]);
+    else if(f==='books'&&Array.isArray(o[f]))o[f]=o[f].map(bk=>bk?Object.assign({},bk,{subject:ibitsConv(bk.subject),curriculum:ibitsCurrFor(sid,bk.curriculum)}):bk);
+    else o[f]=ibitsConv(o[f]);
+  });
+}
 function rIbitsSwitchBox(){
   if(ActiveGroup==='사고력')return'';
   const list=ibitsTargets();
-  if(!list.length)return'';
+  const recs=ibitsRecTargets();
+  if(!list.length&&!recs.length)return'';
+  const recKids=[...new Set(recs.map(x=>dispStuName(x.sid)))];
   return `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:var(--rs);padding:10px 12px;margin-bottom:10px;">
-    <div style="font-size:13px;font-weight:800;color:#1E40AF;">📘 아이비츠 단종 → 개념+유형으로 바꾸기 (${list.length}명)</div>
-    <div style="font-size:11px;color:#1E3A8A;margin:3px 0 7px;line-height:1.5;">기본 교재·현재 진도·요일별 고정 교재에 아직 "아이비츠"가 남아 있는 학생이에요. 권 번호는 그대로 바뀌어요(아이비츠3-2 → 개념+유형3-2). 지금까지의 수업 기록은 바뀌지 않아요.<br><span style="color:#64748B;">${list.map(s=>esc(dispStuName(s.id))+((s.group||'저학년')==='고학년'?'(고학년)':'')).join(', ')}</span></div>
-    <button onclick="switchIbitsToGaenyum()" style="padding:7px 14px;border-radius:20px;border:none;background:#1D4ED8;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📘 ${list.length}명 모두 개념+유형으로 바꾸기</button>
+    <div style="font-size:13px;font-weight:800;color:#1E40AF;">📘 아이비츠 단종 → 개념+유형으로 바꾸기</div>
+    <div style="font-size:11px;color:#1E3A8A;margin:3px 0 7px;line-height:1.6;">
+      ${list.length?`• 학생 설정(기본 교재·현재 진도·요일별 교재) <b>${list.length}명</b>: <span style="color:#64748B;">${list.map(s=>esc(dispStuName(s.id))+((s.group||'저학년')==='고학년'?'(고학년)':'')).join(', ')}</span><br>`:''}
+      ${recs.length?`• ${IBITS_CUTOVER.slice(5).replace('-','/')}부터의 수업 기록 교재 칸 <b>${recs.length}건</b> (한눈에보기에 아이비츠로 보이는 것): <span style="color:#64748B;">${recKids.map(esc).join(', ')}</span><br>`:''}
+      <span style="color:#64748B;">권 번호는 그대로(아이비츠3-2 → 개념+유형3-2). 특이사항·숙제 글과 그 이전 기록은 바꾸지 않아요.</span></div>
+    <button onclick="switchIbitsToGaenyum()" style="padding:7px 14px;border-radius:20px;border:none;background:#1D4ED8;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📘 모두 개념+유형으로 바꾸기</button>
   </div>`;
 }
 function switchIbitsToGaenyum(){
   const list=ibitsTargets();
-  if(!list.length){toast('바꿀 학생이 없어요');return;}
-  if(!confirm(`${list.length}명의 기본 교재·현재 진도·요일별 고정 교재를 "아이비츠" → "개념+유형"으로 바꿀까요?\n\n※ 권 번호는 그대로 (아이비츠3-2 → 개념+유형3-2)\n※ 지금까지의 수업 기록은 바뀌지 않습니다.\n※ 권이 다른 아이는 바꾼 뒤 학생관리에서 고쳐주세요.\n\n${list.map(s=>dispStuName(s.id)+((s.group||'저학년')==='고학년'?'(고학년)':'')).join(', ')}`))return;
+  const recs=ibitsRecTargets();
+  if(!list.length&&!recs.length){toast('바꿀 항목이 없어요');return;}
+  if(!confirm(`"아이비츠" → "개념+유형"으로 바꿀까요?\n\n• 학생 설정 ${list.length}명\n• ${IBITS_CUTOVER}부터의 수업 기록 교재 칸 ${recs.length}건\n\n※ 권 번호는 그대로 (아이비츠3-2 → 개념+유형3-2)\n※ 특이사항·숙제 글과 ${IBITS_CUTOVER} 이전 기록은 바뀌지 않습니다.`))return;
   const now=Date.now();
   list.forEach(s=>{
     if(s.subject)s.subject=ibitsConv(s.subject);
@@ -4199,7 +4239,13 @@ function switchIbitsToGaenyum(){
     if(D.dayDefs&&D.dayDefs[s.id]){D.dayDefs[s.id]=ibitsConv(D.dayDefs[s.id]);D.dayDefs[s.id]._u=now;}
     s._updatedAt=now;
   });
-  SD();renderAll();toast(`📘 ${list.length}명을 개념+유형으로 바꿨어요`);
+  recs.forEach(({dt,sid})=>{
+    const r=D.R[dt][sid];
+    ibitsConvRec(sid,r);
+    Object.values(r.slotData||{}).forEach(sd=>ibitsConvRec(sid,sd));
+    r._updatedAt=now;
+  });
+  SD();renderAll();toast(`📘 개념+유형으로 바꿨어요 (학생 ${list.length}명 · 수업 기록 ${recs.length}건)`);
 }
 // ═══ STUDENT MANAGER ══════════════════════
 function rMgr(){
@@ -6408,7 +6454,7 @@ function openEdit(sid,slot,date){
     if(bookMultiEl)bookMultiEl.style.display='none';
     if(dayDef&&(dayDef.subject||dayDef.curriculum)&&!r._daylock_unlocked){
       // 고정값 적용
-      subjSel.value=savedSubj||dayDef.subject||'';
+      {const _v=savedSubj||mapRetiredSubj(dayDef.subject);ensureSelOpt(subjSel,_v);subjSel.value=_v;}
       // 아리수는 저장된 값/요일별 고정 진도와 상관없이 항상 학생의 최신 기본 진도값을 표시
       currInp.value=subjSel.value==='아리수'?(s?.curriculum||''):(savedCurr||dayDef.curriculum||'');
       updateDL('dl-em-curr',subjSel.value||s?.subject||'');
@@ -6420,7 +6466,7 @@ function openEdit(sid,slot,date){
         lockTxt.textContent=`🔒 ${dayOfWeek}요일 고정값 적용 — ${parts.join(' / ')}`;
       }
     } else {
-      subjSel.value=savedSubj||s?.subject||'';
+      {const _v=savedSubj||mapRetiredSubj(s?.subject);ensureSelOpt(subjSel,_v);subjSel.value=_v;}
       // 아리수는 저장된 값과 상관없이 항상 학생의 최신 기본 진도값을 표시
       currInp.value=subjSel.value==='아리수'?(s?.curriculum||''):(savedCurr||s?.curriculum||'');
       updateDL('dl-em-curr',savedSubj||s?.subject||'');
@@ -6466,7 +6512,7 @@ function openEdit(sid,slot,date){
   document.getElementById('ut-chk').checked=!!ut;
   document.getElementById('ut-detail').style.display=ut?'block':'none';
   if(ut){
-    document.getElementById('ut-type').value=ut.type||'아리수 단원평가';
+    {const _ut=document.getElementById('ut-type');ensureSelOpt(_ut,ut.type);_ut.value=ut.type||'아리수 단원평가';}
     document.getElementById('ut-level').value=ut.level||'Lv.1';
     document.getElementById('ut-num').value=ut.number||'1호';
     document.getElementById('ut-score').value=ut.score||'';
@@ -10928,14 +10974,23 @@ function subjOpts(val,group){
   const g=group||ActiveGroup;
   const base=subjListForGroup(g).map(o=>`<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('');
   if(g==='사고력')return base;
-  return base+RETIRED_SUBJECTS.filter(o=>!subjListForGroup(g).includes(o)).map(o=>`<option value="${o}"${o===val?' selected':''}>${o} (예전 교재)</option>`).join('');
+  // v111: 아이비츠는 선택 목록에 아예 안 나옴. 예전에 아이비츠로 저장된 칸을 열었을 때만 그 값이 지워지지 않도록 그 칸에 한해 보여준다.
+  return base+(RETIRED_SUBJECTS.includes(val)?`<option value="${val}" selected>${val} (단종)</option>`:'');
+}
+// 단종 교재(아이비츠)를 "기본값"으로 채울 때는 개념+유형으로 바꿔서 채운다(학생 기본 교재·요일별 고정 교재가 아직 아이비츠여도
+// 새 수업 입력은 개념+유형으로 시작). 이미 저장된 수업 기록 값은 이 함수를 거치지 않고 그대로 보여준다.
+function mapRetiredSubj(v){ return RETIRED_SUBJECTS.includes(v)?'개념+유형':(v||''); }
+// select에 그 값의 option이 없으면(단종 교재로 저장된 옛 기록) 그 하나만 붙여서 값이 사라지지 않게 한다
+function ensureSelOpt(sel,v){
+  if(!sel||!v)return;
+  if(![...sel.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v+(RETIRED_SUBJECTS.includes(v)||String(v).startsWith('아이비츠')?' (단종)':'');sel.appendChild(o);}
 }
 function progSeriesOptsFor(group){
   // 📌 사고력은 "오늘 진행 교재"와 똑같이 교재관리(공용 교재 목록)에 등록된 브랜드를 전부 보여준다
   // (예전엔 팩토·수학이재밌어·필즈·기타교재 4가지로 고정돼 있어서, 새로 등록한 책은 여기서 고를 수 없었다).
   const keys=group==='고학년'?['쎈','개념원리','RPM','체크체크','개념연산SOS','수학의바이블','개념완성','최상위수학']
             :group==='사고력'?sortBookBrands(Object.keys(getBookInv()).filter(b=>b&&!/^-{3,}/.test(b)))
-            :['아리수','개념+유형','개념완성','최상위수학','자체교재','아이비츠'];
+            :['아리수','개념+유형','개념완성','최상위수학','자체교재'];
   return '<option value="">교재 선택</option>'+keys.map(k=>`<option>${k}</option>`).join('');
 }
 // 학생 등록/수정 화면의 시간표 체크칸(#sg-요일-슬롯)에서, 아직 저장하지 않았어도 지금 화면에서
@@ -16668,7 +16723,7 @@ function updateProgUnit(prefix) {
 function setProgDropdowns(prefix, prog) {
   const s = document.getElementById(`${prefix}-prog-series`);
   if (!s) return;
-  s.value = prog?.series || '';
+  s.value = mapRetiredSubj(prog?.series || '');
   updateProgLevel(prefix);
   setTimeout(() => {
     const l = document.getElementById(`${prefix}-prog-level`);
@@ -19454,7 +19509,7 @@ init();
   </div>
   <div class="frow" style="margin-bottom:8px;">
     <select class="fsel" id="uti-type" onchange="togUTIType()">
-      <option>아리수 단원평가</option><option>개념+유형 단원평가</option><option>기타 평가</option><option>아이비츠 단원평가</option>
+      <option>아리수 단원평가</option><option>개념+유형 단원평가</option><option>기타 평가</option>
     </select>
     <select class="fsel" id="uti-level"><option>Lv.1</option><option>Lv.2</option><option>Lv.3</option></select>
   </div>
