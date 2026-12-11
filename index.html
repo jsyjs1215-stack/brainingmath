@@ -1331,7 +1331,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-11-today-prog-v113'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-11-group-change-guard-v115'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -10195,6 +10195,21 @@ function saveStu(){
   if(!isE&&isRMLinkMode()){ saveLinkedStu({name,grade,school,grp,memo,subjectsArr}); return; }
   // 🔗 저학년+고학년 동시 등록 — 한 번의 등록으로 두 반 레코드를 함께 만든다
   if(!isE&&isRMLoHiLinkMode()){ saveLoHiLinkedStu({name,grade,school,grp,memo,subjectsArr}); return; }
+  // v115: 이미 있는 학생의 "구분"을 바꾸면 그 반에서 빠지고 기록 전체가 다른 반으로 "옮겨진다". 예전엔 아무 경고가 없어서,
+  // 저학년 김예인에게 사고력을 "추가"하려고 구분을 사고력으로 바꿨다가 저학년 기록이 예전(퇴원) 사고력 기록에 합쳐져
+  // 어디서도 안 보이게 된 사고가 있었다. 옮길 반에 같은 아이 기록이 이미 있으면 막고, 없으면 옮기는 게 맞는지 한 번 확인한다.
+  if(isE){
+    const s0=gS(RT);
+    const oldGrp=(s0&&s0.group)||'저학년';
+    if(s0&&oldGrp!==grp){
+      const twin=D.S.find(x=>x&&x.id!==RT&&dispStuName(x.id)===dispStuName(RT)&&(x.group||'저학년')===grp);
+      if(twin){
+        alert(`${dispStuName(RT)} 학생은 이미 ${groupLabel(grp)} 기록이 따로 있어요${twin.status&&twin.status!=='active'?` (지금 ${twin.status} 상태)`:''}.\n\n구분을 바꾸면 지금 ${groupLabel(oldGrp)} 기록이 그 기록에 합쳐져 ${groupLabel(oldGrp)} 반에서 사라집니다.\n\n• ${groupLabel(grp)}도 함께 다니게 하려면: 위쪽에서 "${groupLabel(grp)}"을 고른 뒤 학생관리 › ${twin.status==='퇴원'?'퇴원생에서 재등록':'그 학생 수정'}을 해주세요.\n• 구분은 원래대로(${groupLabel(oldGrp)}) 두고 저장해주세요.`);
+        return;
+      }
+      if(s0.status!=='반이동'&&!confirm(`${dispStuName(RT)} 학생의 구분을 "${groupLabel(oldGrp)}" → "${groupLabel(grp)}"(으)로 바꿀까요?\n\n⚠ ${groupLabel(oldGrp)} 반에서 빠지고, 이 학생 기록 전체가 ${groupLabel(grp)} 반으로 옮겨집니다.\n두 반을 함께 다니는 거라면 "취소"를 누르고 구분은 그대로 두세요.`))return;
+    }
+  }
   if(!isE){
     if(D.S.find(s=>s.id===name)){alert('동일한 이름의 학생이 있습니다.');return;}
     // ⚠ 예전에 같은 이름의 학생을 완전삭제한 적이 있으면 그 이름이 삭제 기록(tombstone)에 남아있는데,
@@ -15489,6 +15504,7 @@ function buildMonthlyReport(sid,session){
         <th style="padding:6px 5px;text-align:left;border:1px solid var(--bdr);">날짜</th>
         <th style="padding:6px 5px;text-align:center;border:1px solid var(--bdr);">출석</th>
         <th style="padding:6px 5px;text-align:left;border:1px solid var(--bdr);">교재/진도</th>
+        ${isSago?'':`<th style="padding:6px 5px;text-align:left;border:1px solid var(--bdr);">오늘 진도</th>`}
         ${isSago?`<th style="padding:6px 5px;text-align:center;border:1px solid var(--bdr);">이해도</th>`:`<th style="padding:6px 5px;text-align:left;border:1px solid var(--bdr);">숙제</th>
         <th style="padding:6px 5px;text-align:center;border:1px solid var(--bdr);">이행</th>`}
         <th style="padding:6px 5px;text-align:center;border:1px solid var(--bdr);">태도</th>
@@ -15521,6 +15537,7 @@ function buildMonthlyReport(sid,session){
         <td style="padding:6px 5px;border:1px solid var(--bdr);white-space:nowrap;">${x.date.slice(5)}${extraBadge}</td>
         <td style="padding:6px 5px;border:1px solid var(--bdr);text-align:center;"><span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:9px;background:${attStyle.bg};color:${attStyle.fg};white-space:nowrap;">${esc(attVal)}</span></td>
         <td style="padding:6px 5px;border:1px solid var(--bdr);">${esc(curr)}</td>
+        ${isSago?'':`<td style="padding:6px 5px;border:1px solid var(--bdr);color:#0F766E;">${(isAbs||isAssumed)?'-':esc((x.todayProg||'').trim()||'-')}</td>`}
         ${isSago?`<td style="padding:6px 5px;border:1px solid var(--bdr);text-align:center;">${(!isAbs&&!isAssumed&&x.sagoUnderstand)?(()=>{const c={상:'#10B981',중:'#F59E0B',하:'#EF4444'}[x.sagoUnderstand];return`<span style="font-weight:700;color:${c};">${esc(x.sagoUnderstand)}</span>`;})():'-'}</td>`:`<td style="padding:6px 5px;border:1px solid var(--bdr);">${isAssumed?'-':esc(x.todayHw||'-')}</td>
         <td style="padding:6px 5px;border:1px solid var(--bdr);text-align:center;">${(isAbs||isAssumed)?'-':`<span class="badge b-${x.hwStatus||'완료'}" style="font-size:10px;padding:2px 6px;">${esc(x.hwStatus||'완료')}</span>`}</td>`}
         <td style="padding:6px 5px;border:1px solid var(--bdr);text-align:center;">
@@ -15537,7 +15554,7 @@ function buildMonthlyReport(sid,session){
         </td>
       </tr>`;
   });
-  if(!displayRows.length)out+=`<tr><td colspan="${isSago?6:7}" style="padding:14px;text-align:center;color:var(--muted);border:1px solid var(--bdr);">이 달 수업 기록이 없습니다</td></tr>`;
+  if(!displayRows.length)out+=`<tr><td colspan="${isSago?6:8}" style="padding:14px;text-align:center;color:var(--muted);border:1px solid var(--bdr);">이 달 수업 기록이 없습니다</td></tr>`;
   out+=`</tbody></table>`;
 
   // 📌 평가 기록: 이번 리포트 기간 동안 월말평가·단원평가를 몇 월 며칠에 봤는지 날짜별로 정리
@@ -18554,8 +18571,16 @@ function cleanupDuplicateSagoRecords(){
     const keep=list.find(s=>s.id===aliasTargetId)||list.slice().sort((a,b)=>(b._updatedAt||0)-(a._updatedAt||0))[0];
     list.forEach(s=>{
       if(s===keep)return;
-      Object.keys(s).forEach(k=>{ if(k!=='id'&&(keep[k]===undefined||keep[k]===''))keep[k]=s[k]; });
-      allSlotDefs().forEach(sl=>{ DAYS.concat(['토']).forEach(d=>{ if(D.SC[d]?.[sl.id])D.SC[d][sl.id]=D.SC[d][sl.id].filter(x=>x!==s.id); }); });
+      // v115: 합칠 쪽(s)이 더 최근에 손댄 기록이면 그쪽 내용(재원 상태·교재·학년 등)이 이긴다. 예전엔 빈칸만 채워서,
+      // 오래된 "퇴원" 기록이 남고 방금 재원으로 저장한 기록 내용이 묻혀 학생이 어디에도 안 보이는 일이 있었다.
+      if((s._updatedAt||0)>(keep._updatedAt||0)){
+        Object.keys(s).forEach(k=>{ if(k!=='id'&&k!=='group')keep[k]=s[k]; });
+      } else {
+        Object.keys(s).forEach(k=>{ if(k!=='id'&&(keep[k]===undefined||keep[k]===''))keep[k]=s[k]; });
+      }
+      // 시간표 칸도 버리지 말고 남는 기록으로 옮긴다
+      allSlotDefs().forEach(sl=>{ DAYS.concat(['토']).forEach(d=>{ const a=D.SC[d]?.[sl.id]; if(Array.isArray(a)&&a.includes(s.id)){ D.SC[d][sl.id]=a.filter(x=>x!==s.id); if(!D.SC[d][sl.id].includes(keep.id))D.SC[d][sl.id].push(keep.id); } }); });
+      if(typeof touchSC==='function')touchSC(keep.id);
       // ⚠ 중복(유령) 쪽 수업 기록을 그냥 지우면 그 안에만 있던 입력이 사라진다 — 진짜 쪽에 그날 기록이
       // 없으면 그대로 옮기고, 둘 다 있으면 합쳐서(더 최근 저장본 기준) 진짜 쪽에 남긴 뒤에 유령 쪽을 정리한다.
       Object.keys(D.R||{}).forEach(date=>{
