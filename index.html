@@ -1331,7 +1331,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-11-group-change-guard-v115'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-11-clear-stick-v116'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -2258,6 +2258,14 @@ function latestSagoProgR(sid,before){
 }
 function sR(date,sid,f,v){
   if(!D.R[date])D.R[date]={};if(!D.R[date][sid])gR(date,sid);
+  {const _rec=D.R[date][sid];
+   // v116: 숙제·오늘 진도·특이사항을 비우면 "지운 시각"을 남긴다. 저장한 지 2분 안에 다시 고쳐 비우면
+   // 병합 규칙(거의 동시 저장이면 비어 있는 쪽에 예전 값을 채워 보존)이 지운 값을 되살리던 문제 방지.
+   if(f==='todayHw'||f==='note'||f==='todayProg'){
+     const _was=_rec[f];
+     if((v==null||v==='')&&_was!=null&&_was!==''){ _rec._clr=Object.assign({},_rec._clr||{}); _rec._clr[f]=Date.now(); }
+     else if(v!=null&&v!==''&&_rec._clr&&_rec._clr[f]){ _rec._clr=Object.assign({},_rec._clr); delete _rec._clr[f]; }
+   }}
   D.R[date][sid][f]=v;D.R[date][sid]._updatedAt=Date.now();
   // 📌 단원평가(unitTest)를 지우는 경우(null로 저장) — unitTest는 "내용성 필드"라서 클라우드 병합 시
   // 최신 쪽이 비어있으면 예전(서버) 쪽 값을 살려서 보존하는 로직이 있는데, 그게 "지운 것"까지
@@ -17034,7 +17042,7 @@ function clearDeleted(field, id){
 const ME_MERGE_CONTENT_FIELDS=['todayHw','todayProg','note','unitTest','monthlyEval','newBook','curriculum','sessionSubject','classMove'];
 // 내용성 필드 중 "누가 입력했는지"(_xxBy) 저장자 표시가 함께 붙어있는 필드는, 값을 가져올 때
 // 저장자 이름도 짝지어 같이 가져와야 함 (안 그러면 값은 A 것인데 이름은 B로 남는 불일치 발생)
-const ME_MERGE_AUTHOR_FIELD_MAP={todayHw:'_hwBy', note:'_noteBy'};
+const ME_MERGE_AUTHOR_FIELD_MAP={todayHw:'_hwBy', note:'_noteBy', todayProg:'_progBy'};
 function mergeSlotDataField(baseSlot,otherSlot,field){
   const bVal=baseSlot?baseSlot[field]:null, oVal=otherSlot?otherSlot[field]:null;
   const bEmpty=(bVal==null||bVal==='');
@@ -17091,6 +17099,8 @@ function mergeLessonRecord(localRec,serverRec){
     ME_MERGE_CONTENT_FIELDS.forEach(f=>{
       const baseEmpty=(base[f]==null||base[f]==='');
       const otherEmpty=(other[f]==null||other[f]==='');
+      const clearedAt=(base._clr&&base._clr[f])||0;
+      if(clearedAt&&clearedAt>=(other._updatedAt||0))return; // 일부러 지운 것 — 존중
       if(baseEmpty&&!otherEmpty){
         merged[f]=other[f];
         const authorField=ME_MERGE_AUTHOR_FIELD_MAP[f];
