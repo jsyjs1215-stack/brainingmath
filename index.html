@@ -508,8 +508,8 @@ button,input,textarea,select{font-family:inherit;}
         <option>자체교재</option><option>개념완성</option><option>기타</option>
       </select>
     </div>
-    <div class="fg"><label class="flbl">오늘 진도</label>
-      <input class="fi" id="em-curr" list="dl-em-curr" placeholder="진도 입력/선택">
+    <div class="fg"><label class="flbl">교재 권/단계</label>
+      <input class="fi" id="em-curr" list="dl-em-curr" placeholder="예) 최상위3-2">
     </div>
   </div>
   <!-- 고학년·중등·고등 전용 — 하루에 여러 교재를 나가는 경우가 많아서, 교재를 하나로 고정하지
@@ -1331,7 +1331,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-11-clear-stick-v116'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-11-curr-clear-v117'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -2741,6 +2741,7 @@ function dispCurr(r,s,date,slotId){
   }
   if(r&&slotId&&r.slotData&&r.slotData[slotId]?.curriculum)return r.slotData[slotId].curriculum;
   if(r&&r.curriculum)return r.curriculum;
+  if(r&&r._clr&&r._clr.curriculum)return ''; // v117: 선생님이 일부러 비운 칸
   // 저장된 기록이 없으면 daydef(요일별 고정 진도) 확인
   if(date&&s){
     const dt=new Date(date+'T00:00:00');
@@ -6495,6 +6496,7 @@ function openEdit(sid,slot,date){
       if(lockBar)lockBar.style.display='none';
     }
   }
+  ET._loadCurr=isHighEM?'':(currInp?.value||'');
   document.getElementById('em-hw').value=r.todayHw||'';
   document.getElementById('em-note').value=r.note||'';
   {const pe=document.getElementById('em-prog');if(pe)pe.value=r.todayProg||'';}
@@ -6855,8 +6857,15 @@ function saveRec(){
   const booksToSave=isHighSave?readEmBookRows():null;
   const finalSubj=isHighSave?booksToSave.map(b=>b.subject).filter(Boolean).join(' + ')
     :(subjFromDOM==='월말평가'?'':(subjFromDOM||(dayDef2&&dayDef2.subject)||getSlotSubj(r,ET.slot)||s?.subject||''));
+  // v117: 교재 권/단계 칸을 선생님이 직접 비우고 저장한 경우 — 예전엔 빈칸이면 저장돼 있던 값·요일 고정값·학생 기본값으로
+  // 자동으로 다시 채워져서 "지워도 계속 남아있다"가 됐다. 열 때 값이 있었는데 지금 비어 있으면 "일부러 지움"으로 본다.
+  const currClearedByUser=!isHighSave&&!useNbForToday&&subjFromDOM!=='월말평가'&&subjFromDOM!=='아리수'
+    &&!String(currFromDOM||'').trim()&&!!String(ET._loadCurr||'').trim();
   const finalCurr=isHighSave?booksToSave.map(b=>b.curriculum).filter(Boolean).join(', ')
-    :(subjFromDOM==='월말평가'?'':(currFromDOM||(dayDef2&&dayDef2.curriculum)||getSlotCurr(r,ET.slot)||s?.curriculum||''));
+    :(subjFromDOM==='월말평가'||currClearedByUser?'':(currFromDOM||(dayDef2&&dayDef2.curriculum)||getSlotCurr(r,ET.slot)||s?.curriculum||''));
+  {const _r=gR(date,sid);
+   if(currClearedByUser){_r._clr=Object.assign({},_r._clr||{});_r._clr.curriculum=Date.now();}
+   else if(finalCurr&&_r._clr&&_r._clr.curriculum){_r._clr=Object.assign({},_r._clr);delete _r._clr.curriculum;}}
   // 📌 아리수 학생: 오늘 진도 값을 학생의 기본 진도로 계속 저장 → 다음에 값을 또 바꾸기 전까지 그 값이 기본값으로 유지됨
   if(finalSubj==='아리수'&&finalCurr&&s){
     updateStuSubjCurriculum(s,'아리수',finalCurr);
@@ -17112,12 +17121,14 @@ function mergeLessonRecord(localRec,serverRec){
   if(base.slotData||other.slotData){
     const mergedSlotData={};
     const allSlots=new Set([...Object.keys(base.slotData||{}),...Object.keys(other.slotData||{})]);
+    const currClrAt=(base._clr&&base._clr.curriculum)||0;
+    const currCleared=currClrAt&&currClrAt>=(other._updatedAt||0);
     allSlots.forEach(slotKey=>{
       const bSlot=(base.slotData||{})[slotKey]||{};
       const oSlot=(other.slotData||{})[slotKey]||{};
       mergedSlotData[slotKey]={
         sessionSubject:mergeSlotDataField(bSlot,oSlot,'sessionSubject'),
-        curriculum:mergeSlotDataField(bSlot,oSlot,'curriculum'),
+        curriculum:currCleared?(bSlot.curriculum||''):mergeSlotDataField(bSlot,oSlot,'curriculum'),
         monthlyEval:(bSlot.monthlyEval!=null&&bSlot.monthlyEval!=='')?bSlot.monthlyEval:(oSlot.monthlyEval??null),
       };
     });
