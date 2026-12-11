@@ -618,6 +618,10 @@ button,input,textarea,select{font-family:inherit;}
   <div id="em-draft-bar" style="display:none;align-items:center;gap:6px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;padding:6px 9px;margin-bottom:8px;font-size:11px;color:#92400E;">
     <i class="ti ti-device-floppy"></i> 저장 전에 입력하던 내용을 불러왔어요 — 확인 후 저장해주세요
   </div>
+  <!-- v113: 오늘 진도 — 학부모 문자로 보낼 "오늘 무엇을 했는지". 특이사항(선생님끼리만 보는 내용)과 분리 -->
+  <div class="fg"><label class="flbl">📖 오늘 진도 <small style="font-weight:400;color:#0F766E;">→ 학부모 문자에 들어가요 (특이사항은 선생님들만 봐요)</small></label>
+    <input class="fi" id="em-prog" placeholder="예) 개념+유형 3-2 2단원 개념1~3 (p.24~31)" autocomplete="off" oninput="saveEmDraft()">
+  </div>
   <!-- 오늘 숙제 - 월말평가 여부 상관없이 항상 표시 -->
   <div class="fg"><label class="flbl">오늘 숙제 <small style="font-weight:400;color:var(--pri2);">→ 다음 수업에 직전숙제로 자동 표시</small></label>
     <input class="fi" id="em-hw" placeholder="오늘 숙제 내용" autocomplete="off" oninput="saveEmDraft()">
@@ -1327,7 +1331,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-09-ibits-records-v112'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-11-today-prog-v113'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -2240,7 +2244,7 @@ function hasAnyContent(r){
 // 필드만 채워진 기록은 매 새로고침마다 조용히 삭제된다(수업태도·반이동·재시험 여부도 포함).
 function hasRealData(r){
   if(!r)return false;
-  return !!(r.todayHw||r.note||(r.attend&&r.attend!=='출석')||(r.hwStatus&&r.hwStatus!=='완료')||r.unitTest||r.monthlyEval||r.curriculum||r.sessionSubject||r.newBook||(r._skipSlots&&r._skipSlots.length>0)||(r._extraSlots&&r._extraSlots.length>0)||r.sagoBook||r.sagoUnit||r.sagoPage||r.sagoUnderstand||(r.attitude&&r.attitude!==80)||r.classMove||r._retest);
+  return !!(r.todayHw||r.todayProg||r.note||(r.attend&&r.attend!=='출석')||(r.hwStatus&&r.hwStatus!=='완료')||r.unitTest||r.monthlyEval||r.curriculum||r.sessionSubject||r.newBook||(r._skipSlots&&r._skipSlots.length>0)||(r._extraSlots&&r._extraSlots.length>0)||r.sagoBook||r.sagoUnit||r.sagoPage||r.sagoUnderstand||(r.attitude&&r.attitude!==80)||r.classMove||r._retest);
 }
 // 사고력: 가장 최근에 "오늘 진행 교재"가 실제로 입력된 기록 탐색 (교재/단원은 다음 수업에 이어서
 // 보여주지만, 페이지·이해도는 그날그날 다르므로 carry-forward하지 않음 — 새로 입력받음)
@@ -3481,14 +3485,15 @@ function rOvr(){
         <div class="sh-r">${ids.length}명${absCnt?` · 결석 ${absCnt}명`:''}${extraCnt?` <span style="color:#F59E0B;font-size:10px;">🔄+${extraCnt}보강</span>`:''}</div>
       </div>
       <div class="sb" style="padding:0;overflow-x:auto;">
-        <table class="ov-table" style="width:100%;min-width:960px;table-layout:fixed;">
+        <table class="ov-table" style="width:100%;min-width:1130px;table-layout:fixed;">
           <colgroup>
-            <col style="width:55px;"><col style="width:82px;"><col style="width:200px;"><col style="width:200px;">
+            <col style="width:55px;"><col style="width:82px;"><col style="width:170px;"><col style="width:200px;"><col style="width:200px;">
             <col style="width:135px;"><col style="width:170px;"><col style="width:60px;"><col style="width:65px;">
           </colgroup>
           <thead><tr>
             <th>이름</th>
             <th>오늘교재</th>
+            <th>📖 오늘 진도</th>
             <th>✅ 오늘 (숙제·특이사항)</th>
             <th>🕓 직전 (숙제·특이사항)</th>
             <th>📌 중요내용</th>
@@ -3564,7 +3569,7 @@ function rOvr(){
           const isME=!!slotMe;
           // 교재/진도 표시 — 고학년은 그날 입력한 책을 전부 나열, 그 외 그룹은 기존처럼 1권만
           let out2=booksListOvr.map(b=>{
-            let line=b.subject?`<span class="badge ${sC(b.subject)}" style="font-size:10px;padding:1px 5px;">${esc(b.subject.substring(0,4))}</span>`:'';
+            let line=b.subject?`<span class="badge ${sC(b.subject)}" style="font-size:10px;padding:1px 5px;">${esc(b.subject==='개념+유형'?b.subject:b.subject.substring(0,4))}</span>`:'';
             if(b.curriculum)line+=`<div style='font-size:9px;color:var(--muted);margin-top:1px;white-space:nowrap;'>${esc(b.curriculum)}</div>`;
             return `<div style="margin-bottom:3px;">${line}</div>`;
           }).join('');
@@ -3572,6 +3577,12 @@ function rOvr(){
           // 월말평가 배지 추가 (교재와 함께 표시)
           if(isME)out2+=`<div style="margin-top:2px;"><span style="background:#DBEAFE;color:#1E40AF;border:1px solid #93C5FD;border-radius:8px;font-size:9px;padding:1px 5px;font-weight:700;">🏆 월말평가</span></div>`;
           return out2||'<span style="color:var(--muted);font-size:11px;">-</span>';
+        })()}</td>
+        <td style="background:#F0FDFA;border-left:3px solid #5EEAD4;cursor:pointer;" title="눌러서 오늘 진도 입력" onclick="event.stopPropagation();openEdit('${escAttr(sid)}','${sl.id}','${date}');setTimeout(()=>{const e=document.getElementById('em-prog');if(e)e.focus();},250);">${(()=>{
+          // 사고력은 진도 입력창이 따로라(교재·단원·페이지) 그 값을 대신 보여준다
+          const pg=(r.todayProg||'').trim()||[r.sagoBook,r.sagoUnit,r.sagoPage].filter(Boolean).join(' ');
+          if(!pg)return '<span style="color:#94A3B8;font-size:11px;">+ 진도 입력</span>';
+          return `<div style="font-size:12px;font-weight:600;color:#0F766E;word-break:break-word;line-height:1.4;">📖 ${esc(pg)}${r._progBy?`<div style="font-size:10px;color:var(--muted);font-weight:400;margin-top:1px;">✍️ ${esc(r._progBy)}</div>`:''}</div>`;
         })()}</td>
         <td style="min-width:150px;background:#F0F9FF;border-left:3px solid #93C5FD;">${(()=>{
           if(!r.todayHw&&!hasN)return'<span style="color:var(--muted);font-size:12px;">-</span>';
@@ -5963,9 +5974,10 @@ function saveEmDraft(){
   _emDraftTimer=setTimeout(()=>{
     const hw=document.getElementById('em-hw')?.value||'';
     const note=document.getElementById('em-note')?.value||'';
+    const prog=document.getElementById('em-prog')?.value||'';
     const key=emDraftKey(ET.sid,ET.date,ET.slot);
-    if(!hw&&!note){localStorage.removeItem(key);return;}
-    try{localStorage.setItem(key,JSON.stringify({hw,note,ts:Date.now()}));}catch(e){}
+    if(!hw&&!note&&!prog){localStorage.removeItem(key);return;}
+    try{localStorage.setItem(key,JSON.stringify({hw,note,prog,ts:Date.now()}));}catch(e){}
   },400);
 }
 function clearEmDraft(sid,date,slot){
@@ -5977,11 +5989,12 @@ function restoreEmDraftIfAny(sid,date,slot){
   try{draft=JSON.parse(localStorage.getItem(emDraftKey(sid,date,slot))||'null');}catch(e){}
   const bar=document.getElementById('em-draft-bar');
   if(!draft){if(bar)bar.style.display='none';return;}
-  const hwEl=document.getElementById('em-hw'),noteEl=document.getElementById('em-note');
+  const hwEl=document.getElementById('em-hw'),noteEl=document.getElementById('em-note'),progEl=document.getElementById('em-prog');
   // 임시저장 내용이 지금 화면에 불러온 저장값과 실제로 다를 때만 되살림(같으면 굳이 알릴 필요 없음)
-  if(draft.hw===(hwEl?.value||'')&&draft.note===(noteEl?.value||'')){if(bar)bar.style.display='none';return;}
+  if(draft.hw===(hwEl?.value||'')&&draft.note===(noteEl?.value||'')&&(draft.prog||'')===(progEl?.value||'')){if(bar)bar.style.display='none';return;}
   if(hwEl&&draft.hw)hwEl.value=draft.hw;
   if(noteEl&&draft.note)noteEl.value=draft.note;
+  if(progEl&&draft.prog)progEl.value=draft.prog;
   if(bar)bar.style.display='flex';
 }
 // ═══ 사고력 전용 진도 입력 모달 ═══════════════
@@ -6388,6 +6401,7 @@ function openEdit(sid,slot,date){
   ET._loadTs=r._updatedAt||0;
   ET._loadHw=r.todayHw||'';
   ET._loadNote=r.note||'';
+  ET._loadProg=r.todayProg||'';
   const dt=new Date(date+'T00:00:00');
   document.getElementById('em-title').textContent=`${sid} — ${slotLabel(slot)}`;
   document.getElementById('em-sub').textContent=`${GL[s?.grade]||''} · ${s?stuSubjLabel(s):''} · ${date} (${WD[dt.getDay()]})`;
@@ -6475,6 +6489,7 @@ function openEdit(sid,slot,date){
   }
   document.getElementById('em-hw').value=r.todayHw||'';
   document.getElementById('em-note').value=r.note||'';
+  {const pe=document.getElementById('em-prog');if(pe)pe.value=r.todayProg||'';}
   // 📌 중요내용: 이 날짜/학생 세션에 연결된 중요내용이 있으면 불러오기 (없으면 빈칸)
   {
     const impInput=document.getElementById('em-imp-input');
@@ -6786,6 +6801,8 @@ function checkConcurrentEditConflict(){
   if((r.note||'')!==(ET._loadNote||'')&&newNote.trim()!==''&&newNote!==(r.note||'')){
     conflicts.push({label:'특이사항',theirs:r.note||'',mine:newNote,by:r._noteBy||''});
   }
+  {const newProg=(document.getElementById('em-prog')?.value||'');
+   if((r.todayProg||'')!==(ET._loadProg||'')&&newProg.trim()!==''&&newProg!==(r.todayProg||''))conflicts.push({label:'오늘 진도',theirs:r.todayProg||'',mine:newProg,by:r._progBy||''});}
   if(!conflicts.length)return true;
   const detail=conflicts.map(c=>`[${c.label}]${c.by?` — ${c.by} 선생님이 입력`:''}\n· 방금 저장된 내용: "${c.theirs||'(비어있음)'}"\n· 지금 내가 입력한 내용: "${c.mine}"`).join('\n\n');
   const whoLine=conflicts.find(c=>c.by)?.by?`${conflicts.filter(c=>c.by).map(c=>c.by).join(', ')} 선생님이`:'다른 선생님이';
@@ -6861,6 +6878,18 @@ function saveRec(){
     if(!(untouchedNote&&changedElsewhereNote)){
       if(domNote!==(r.note||''))r._noteBy=myName;
       sR(date,sid,'note',domNote);
+    }
+  }
+  {
+    const progEl=document.getElementById('em-prog');
+    if(progEl){
+      const domProg=progEl.value;
+      const untouchedProg=(domProg===(ET._loadProg||''));
+      const changedElsewhereProg=((r.todayProg||'')!==(ET._loadProg||''));
+      if(!(untouchedProg&&changedElsewhereProg)){
+        if(domProg!==(r.todayProg||''))r._progBy=myName;
+        sR(date,sid,'todayProg',domProg);
+      }
     }
   }
   sR(date,sid,'_lastEditedBy',myName);
@@ -7332,7 +7361,7 @@ function hwSmsInfo(sid,date){
   // "못 한 숙제" = 이 수업 직전에 나갔던 숙제(수업입력의 '직전 숙제'와 같은 기준), "오늘 숙제" = 이날 새로 나간 숙제
   const prevRec=latestHwR(sid,date);
   const prev=(prevRec?.todayHw)||r.prevHwContent||r._ph||'';
-  return {prev:String(prev||'').trim(), prevDate:prevRec?prevRec.date:(r._pd||''), today:String(r.todayHw||'').trim(), note:String(r.note||'').trim(), status:r.hwStatus||''};
+  return {prev:String(prev||'').trim(), prevDate:prevRec?prevRec.date:(r._pd||''), today:String(r.todayHw||'').trim(), prog:String(r.todayProg||'').trim(), note:String(r.note||'').trim(), status:r.hwStatus||''};
 }
 function buildHwSmsText(sid,date){
   const i=hwSmsInfo(sid,date);
@@ -7340,7 +7369,7 @@ function buildHwSmsText(sid,date){
   const md=(()=>{ const m=String(date).match(/^\d{4}-(\d{2})-(\d{2})/); return m?`${Number(m[1])}월 ${Number(m[2])}일`:date; })(); // 예: 10월 15일
   const v=x=>x||'-';
   return getHwSmsTpl().replace(/\{이름\}/g,dispStuName(sid)).replace(/\{날짜\}/g,md).replace(/\{상태\}/g,st)
-    .replace(/\{못한숙제\}/g,v(i.prev)).replace(/\{오늘숙제\}/g,v(i.today)).replace(/\{특이사항\}/g,v(i.note));
+    .replace(/\{못한숙제\}/g,v(i.prev)).replace(/\{오늘숙제\}/g,v(i.today)).replace(/\{오늘진도\}/g,v(i.prog)).replace(/\{특이사항\}/g,v(i.note));
 }
 function copyHwSms(sid,date){ copyBillText(buildHwSmsText(sid,date)); }
 function sendHwSms(sid,date){
@@ -7382,7 +7411,7 @@ function rHwSmsSection(){
     <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">학생마다 <b>저번 숙제(미이행)</b>와 <b>오늘 숙제</b>가 바로 보입니다. "문자보내기"를 누르면 <b>문자 내용이 자동으로 복사</b>되고 문자 발송 사이트가 새 탭으로 열리며(붙여넣기만 하면 돼요) 발송완료로 표시됩니다. 내용만 복사하려면 "문자 내용 복사"(발송완료로 표시되지 않아요), 시간이 지나 문자를 보내지 못한 경우엔 "확인"을 누르면 문자는 안 보낸 채로 목록에서만 빠집니다.</div>
     <details style="margin-bottom:10px;background:#fff;border:1px solid var(--bdr);border-radius:8px;padding:6px 10px;">
       <summary style="cursor:pointer;font-size:12px;font-weight:700;">✏ 문자 양식 고치기 <span style="font-weight:500;color:var(--muted);">(이 기기에만 저장)</span></summary>
-      <div style="font-size:10.5px;color:var(--muted);margin:6px 0 4px;">쓸 수 있는 자리표시: {이름} {날짜}(예: 10월 15일) {상태}(미이행/일부 미이행/미제출) {못한숙제}(저번 숙제) {오늘숙제} {특이사항} — 문자를 만들 때 해당 학생의 내용으로 바뀝니다.</div>
+      <div style="font-size:10.5px;color:var(--muted);margin:6px 0 4px;">쓸 수 있는 자리표시: {이름} {날짜}(예: 10월 15일) {상태}(미이행/일부 미이행/미제출) {못한숙제}(저번 숙제) {오늘숙제} {오늘진도}(오늘 진도) {특이사항} — 문자를 만들 때 해당 학생의 내용으로 바뀝니다.</div>
       <textarea id="hs-tpl" rows="6" class="fi" style="width:100%;font-size:12.5px;line-height:1.5;" onchange="saveHwSmsTpl(this.value)">${getHwSmsTpl().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>
       <button onclick="resetHwSmsTpl()" style="margin-top:5px;padding:5px 12px;border-radius:14px;background:#fff;color:var(--muted);border:1px solid var(--bdr);font-size:11px;font-weight:700;cursor:pointer;">기본 양식으로 되돌리기</button>
     </details>`;
@@ -7396,6 +7425,7 @@ function rHwSmsSection(){
           <div style="font-size:11px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:5px;">${billMD(i.date)} 수업 <span class="badge b-${i.hwStatus}" style="font-size:10px;padding:1px 5px;">${i.hwStatus}</span></div>
           <div style="margin-top:6px;background:#fff;border:1px dashed #FECACA;border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.65;word-break:keep-all;">
             <div><b style="color:#B91C1C;">❌ 저번 숙제 (${i.hwStatus==='부분완료'?'일부 미이행':i.hwStatus})</b>${h.prevDate?` <span style="color:var(--muted);font-size:10.5px;">${billMD(h.prevDate)}에 나간 숙제</span>`:''} ${h.prev?esc(h.prev):none}</div>
+            <div><b style="color:#0F766E;">📖 오늘 진도</b> ${h.prog?esc(h.prog):none}</div>
             <div><b style="color:#1D4ED8;">📝 오늘 숙제</b> ${h.today?esc(h.today):none}</div>
           </div>
         </div>
@@ -16984,7 +17014,7 @@ function clearDeleted(field, id){
 // (출결/숙제상태/수업태도/문자발송 같은 "상태성" 필드는 애매한 기본값 판단이 어려워
 //  기존처럼 더 최근에 저장된 쪽을 그대로 따름 — 두 선생님이 이 항목들을 동시에
 //  서로 다르게 바꾸는 경우는 드물기도 함)
-const ME_MERGE_CONTENT_FIELDS=['todayHw','note','unitTest','monthlyEval','newBook','curriculum','sessionSubject','classMove'];
+const ME_MERGE_CONTENT_FIELDS=['todayHw','todayProg','note','unitTest','monthlyEval','newBook','curriculum','sessionSubject','classMove'];
 // 내용성 필드 중 "누가 입력했는지"(_xxBy) 저장자 표시가 함께 붙어있는 필드는, 값을 가져올 때
 // 저장자 이름도 짝지어 같이 가져와야 함 (안 그러면 값은 A 것인데 이름은 B로 남는 불일치 발생)
 const ME_MERGE_AUTHOR_FIELD_MAP={todayHw:'_hwBy', note:'_noteBy'};
