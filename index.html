@@ -877,9 +877,14 @@ button,input,textarea,select{font-family:inherit;}
     <button id="sm-tab-reg" onclick="setSMTab('reg')" style="flex:1;padding:8px;font-size:12px;font-weight:700;border:none;cursor:pointer;background:var(--pri2);color:#fff;">📅 정규 등록</button>
     <button id="sm-tab-once" onclick="setSMTab('once')" style="flex:1;padding:8px;font-size:12px;font-weight:600;border:none;cursor:pointer;background:#F1F5F9;color:var(--muted);">🔄 오늘만 추가</button>
   </div>
+  <div style="display:flex;gap:6px;align-items:center;margin-bottom:9px;font-size:12px;font-weight:700;color:var(--txt);">
+    <span>⏰ 시간</span><select class="fsel" id="sm-slot" onchange="onSMSlotChange()" style="flex:1;"></select>
+  </div>
   <div id="sm-tab-reg-desc" style="font-size:11px;color:var(--muted);margin-bottom:9px;padding:6px 9px;background:#F8FAFC;border-radius:6px;">체크하면 매주 이 시간에 정규 등록됩니다.</div>
   <div id="sm-tab-once-desc" style="display:none;margin-bottom:9px;">
-    <div style="font-size:11px;color:#92400E;padding:6px 9px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;margin-bottom:7px;"><i class="ti ti-refresh" style="font-size:11px;"></i> 오늘(<span id="sm-today-date"></span>)만 이 시간에 추가됩니다. 시간표는 변경되지 않습니다.</div>
+    <div style="font-size:11px;color:#92400E;padding:6px 9px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;margin-bottom:7px;"><i class="ti ti-refresh" style="font-size:11px;"></i> <b id="sm-today-date"></b> 하루만 이 시간에 추가됩니다. 시간표는 변경되지 않습니다.
+      <div style="display:flex;gap:6px;align-items:center;margin-top:6px;"><span style="font-weight:700;">📅 날짜</span><input type="date" class="fi" id="sm-date" onchange="onSMDateChange()" style="flex:1;padding:5px 8px;font-size:13px;"></div>
+      <div id="sm-date-warn" style="display:none;margin-top:5px;color:#B91C1C;font-weight:700;"></div></div>
     <div style="display:flex;gap:6px;">
       <button id="sm-type-보충" onclick="setSMType('보충')" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;border-radius:20px;border:2px solid #F59E0B;background:#FEF3C7;color:#92400E;cursor:pointer;">🔄 보충수업</button>
       <button id="sm-type-시간변동" onclick="setSMType('시간변동')" style="flex:1;padding:6px 8px;font-size:11px;font-weight:600;border-radius:20px;border:1px solid var(--bdr);background:#F1F5F9;color:var(--muted);cursor:pointer;">🔀 시간변동</button>
@@ -1331,7 +1336,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-11-curr-clear-v117'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-15-makeup-add-fix-v119'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -9443,14 +9448,43 @@ function setSMTab(tab){
   document.getElementById('sm-tab-reg-desc').style.display=isOnce?'none':'block';
   document.getElementById('sm-tab-once-desc').style.display=isOnce?'block':'none';
   if(isOnce)setSMType('보충');
+  if(AST)fillSMSlots();
   renderSlotList();
 }
+// v119: 시간·날짜를 모달 안에서 고를 수 있게 함. 오른쪽 아래 + 버튼은 예전 시간대 'A'(9/14 이전 시간표)로 열어서
+// 거기 추가한 학생이 어느 시간에도 안 보였다("보강 추가가 안 된다"의 원인). 이제 그 날짜에 실제로 있는 시간대만 고르게 한다.
+function smDateDay(){ return WD[new Date((AST&&AST.date||adk())+'T00:00:00').getDay()]; }
+function smSlotDefs(){
+  const once=SM_TAB==='once';
+  const date=once?(AST.date||adk()):adk(), day=once?smDateDay():AST.day;
+  return slotDefsForDate(date,day)||[];
+}
+function fillSMSlots(){
+  const sel=document.getElementById('sm-slot'); if(!sel||!AST)return;
+  const defs=smSlotDefs();
+  if(!defs.some(s=>s.id===AST.slot)&&defs.length)AST.slot=defs[0].id;
+  sel.innerHTML=defs.map(s=>`<option value="${s.id}">${esc(s.label)}</option>`).join('');
+  sel.value=AST.slot;
+  smUpdateTitle();
+}
+function smUpdateTitle(){
+  const once=SM_TAB==='once';
+  const lbl=(smSlotDefs().find(s=>s.id===AST.slot)||{}).label||slotLabel(AST.slot);
+  const date=AST.date||adk();
+  document.getElementById('sm-title').textContent=once?`${dfull(new Date(date+'T00:00:00'))} ${lbl} — 학생 추가`:`${AST.day}요일 ${lbl} — 학생 추가`;
+  const td=document.getElementById('sm-today-date'); if(td)td.textContent=dfull(new Date(date+'T00:00:00'));
+  const di=document.getElementById('sm-date'); if(di&&di.value!==date)di.value=date;
+  const w=document.getElementById('sm-date-warn');
+  if(w){ const past=date<tdk(); w.style.display=once&&past?'block':'none';
+    w.textContent=past?'⚠ 이미 지난 날짜예요. 다음 주 보강이면 위 날짜를 바꿔 주세요.':''; }
+}
+function onSMSlotChange(){ const v=document.getElementById('sm-slot').value; if(v){AST.slot=v;} smUpdateTitle(); renderSlotList(); }
+function onSMDateChange(){ const v=document.getElementById('sm-date').value; if(!v)return; AST.date=v; fillSMSlots(); renderSlotList(); }
 function openSM(slot,day){
-  AST={slot,day};
+  AST={slot,day,date:adk()};
   SM_TAB='reg';SM_TYPE='보충';
   setSMTab('reg');
-  document.getElementById('sm-title').textContent=`${day}요일 ${slotLabel(slot)} — 학생 추가`;
-  document.getElementById('sm-today-date').textContent=adk();
+  fillSMSlots();
   document.getElementById('sm-search').value='';
   renderSlotList();openM('sm');
 }
@@ -9472,7 +9506,7 @@ function getOneTimeIds(date,slot){
 function renderSlotList(){
   const sf=document.getElementById('sm-search').value;
   const cur=D.SC[AST.day]?.[AST.slot]||[];
-  const date=adk();
+  const date=SM_TAB==='once'?(AST.date||adk()):adk();
   const oneTimeIds=getOneTimeIds(date,AST.slot);
   const skippedTodayIds=Object.entries(D.R[date]||{}).filter(([,r])=>Array.isArray(r._skipSlots)&&r._skipSlots.includes(AST.slot)).map(([sid2])=>sid2);
   const list=curS().filter(s=>korSearch(s.id,sf)&&s.status!=='퇴원');
@@ -9505,7 +9539,7 @@ function renderSlotList(){
   }
 }
 function unskipToday(sid){
-  const date=AST.date||adk();
+  const date=adk(); // 정규 등록 탭의 "오늘 제외 복구"는 보고 있는 날짜 기준
   const r=D.R[date]?.[sid];
   if(r&&Array.isArray(r._skipSlots))r._skipSlots=r._skipSlots.filter(sl=>sl!==AST.slot);
   SD();renderSlotList();renderAll();
@@ -9571,8 +9605,8 @@ function unlinkOneTimeMakeup(mkId,date,slot){
   }
 }
 function togOneTime(sid){
-  // 오늘만 임시 추가/제거 — _extraSlots 배열로 관리 (중복 허용)
-  const date=adk();
+  // 오늘만 임시 추가/제거 — _extraSlots 배열로 관리 (중복 허용). v119: 모달에서 고른 날짜
+  const date=(AST&&AST.date)||adk();
   const slot=AST.slot;
   const type=SM_TYPE; // '보충' | '시간변동'
   // 레코드 없으면 생성 (gR은 새 레코드 생성)
@@ -9612,7 +9646,7 @@ function togOneTime(sid){
     }
   } else {
     r._extraSlots.push({slot,type});
-    toast(`${sid} 오늘 ${slotLabel(slot)} ${type} 추가`);
+    toast(`${sid} ${dfull(new Date(date+'T00:00:00'))} ${(slotDefsForDate(date,WD[new Date(date+'T00:00:00').getDay()]).find(s=>s.id===slot)||{}).label||slotLabel(slot)} ${type} 추가`);
   }
   SD();renderSlotList();renderAll();
   if(type==='보충')promptMakeupLink(sid,date,slot); // 어느 결석 보강인지는 선생님이 직접 확인해서 고름
@@ -10887,7 +10921,7 @@ function fabAct(){
   if(TAB==='admin'&&ADMIN_TAB==='students')openRM(null);
   else if(TAB==='his'){if(HSid){openM('cm');document.getElementById('cm-name').value=HSid;}else openRM(null);}
   else if(TAB==='mku')openM('mkm');
-  else if(TAB==='ovr'||TAB==='sch')openSM('A',DAY);
+  else if(TAB==='ovr'||TAB==='sch'){const d0=slotDefsForDate(adk(),DAY)||[];openSM((d0[0]&&d0[0].id)||'G1',DAY);}
 }
 
 // ═══ MODAL HELPERS ════════════════════════
@@ -17361,6 +17395,67 @@ function scheduleAutoReloadIfSafe(){
 // 실행 중인 버전을 클라우드에 알려준다 — 그래야 예전 버전을 켜놓고 있던 다른 기기가 이 값을
 // 받아서 자기가 뒤처졌다는 걸 스스로 알아챌 수 있다. 실패해도 앱 동작에 영향 없는 부가 기능이라
 // 조용히 무시한다.
+// ═══ v118: 학부모 보강 신청 알림 ═══════════════════════════════
+// 학부모 사이트(braining-homework.web.app)에서 학부모님이 보강 시간을 고르면 brainingParent/makeup/book 에
+// {보강일}/{시간id}/{주소_결석일} = {name,absDate,group,at,entered} 로 저장된다. 여기서는 그걸 "읽기만" 해서
+// 새로 들어온 신청을 화면 오른쪽 아래에 팝업으로 띄운다(관리 사이트 데이터·학부모 데이터 어디에도 쓰지 않음).
+// "확인"을 누른 신청은 이 기기에서만 다시 안 띄운다(선생님 기기마다 각자 한 번씩 보이게).
+const PMK_URL='https://braining-homework.web.app/teacher.html';
+const PMK={book:{},slots:{},started:false,open:false};
+function pmkSeen(){ try{return JSON.parse(localStorage.getItem('br5_pmk_seen')||'{}')||{};}catch(e){return {};} }
+function pmkSetSeen(keys){ try{const m=pmkSeen();keys.forEach(k=>m[k]=Date.now());
+  const cut=Date.now()-60*86400000;Object.keys(m).forEach(k=>{if(m[k]<cut)delete m[k];});
+  localStorage.setItem('br5_pmk_seen',JSON.stringify(m));}catch(e){} }
+function pmkDateKo(d){ if(!d)return''; const x=new Date(d+'T00:00:00'); return (x.getMonth()+1)+'월 '+x.getDate()+'일('+WD[x.getDay()]+')'; }
+// 앞으로 있을(오늘 포함) 신청 목록
+function pmkItems(){
+  const out=[], t=tdk();
+  Object.entries(PMK.book||{}).forEach(([d,bySlot])=>{ if(d<t)return;
+    Object.entries(bySlot||{}).forEach(([slotId,list])=>Object.entries(list||{}).forEach(([k,r])=>{ if(!r||typeof r!=='object')return;
+      out.push({key:d+'|'+slotId+'|'+k+'|'+(r.at||0),date:d,label:(PMK.slots[slotId]&&PMK.slots[slotId].label)||r.label||'',name:r.name||'',absDate:r.absDate||'',group:r.group||'',at:r.at||0,entered:!!r.entered});
+    }));
+  });
+  return out.sort((a,b)=>(a.date.localeCompare(b.date))||String(a.label).localeCompare(String(b.label))||(a.at-b.at));
+}
+function pmkLine(x){
+  return `<div style="padding:8px 10px;border:1px solid #BFDBFE;background:#fff;border-radius:10px;margin-top:6px;">
+    <div style="font-size:14px;font-weight:800;color:#1E3A8A;">${esc(x.name||'(이름 없음)')} <span style="font-size:11px;font-weight:600;color:#64748B;">${esc(x.group||'')}</span></div>
+    <div style="font-size:13px;color:#0F172A;margin-top:2px;">📅 <b>${esc(pmkDateKo(x.date))} ${esc(x.label)}</b> 보강 선택</div>
+    <div style="font-size:11px;color:#64748B;margin-top:2px;">${x.absDate?esc(pmkDateKo(x.absDate))+' 결석분 · ':''}${x.at?'신청 '+new Date(x.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}${x.entered?' · <span style="color:#16A34A;font-weight:700;">관리사이트 입력함</span>':''}</div>
+  </div>`;
+}
+function pmkRender(){
+  let box=document.getElementById('pmk-pop');
+  if(!box){ box=document.createElement('div'); box.id='pmk-pop';
+    box.style.cssText='position:fixed;right:14px;bottom:14px;z-index:9000;max-width:330px;width:calc(100vw - 28px);font-family:inherit;';
+    document.body.appendChild(box); }
+  const items=pmkItems(), seen=pmkSeen();
+  const fresh=items.filter(x=>!x.entered&&!seen[x.key]);
+  const pending=items.filter(x=>!x.entered);
+  if(fresh.length||PMK.open){
+    const list=PMK.open&&!fresh.length?pending:fresh;
+    box.innerHTML=`<div style="background:#EFF6FF;border:2px solid #3B82F6;border-radius:14px;padding:12px;box-shadow:0 10px 30px rgba(30,64,175,.25);max-height:70vh;overflow:auto;">
+      <div style="display:flex;align-items:center;gap:6px;"><b style="font-size:15px;color:#1E40AF;">🔔 ${fresh.length?'학부모 보강 신청 '+fresh.length+'건':'보강 신청 (미입력 '+pending.length+'건)'}</b>
+        <button onclick="pmkClose()" style="margin-left:auto;border:none;background:none;font-size:18px;cursor:pointer;color:#64748B;" title="닫기">✕</button></div>
+      ${list.length?list.map(pmkLine).join(''):'<div style="font-size:12px;color:#64748B;margin-top:6px;">아직 입력할 보강 신청이 없어요.</div>'}
+      <div style="font-size:11px;color:#475569;margin-top:8px;line-height:1.5;">보강 일정에 넣은 뒤 학부모 관리 화면에서 <b>입력함</b>을 눌러 두세요.</div>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <a href="${PMK_URL}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:8px;border-radius:9px;border:1px solid #93C5FD;background:#fff;color:#1E40AF;font-size:12px;font-weight:700;text-decoration:none;">신청 현황 열기</a>
+        <button onclick="pmkClose()" style="flex:1;padding:8px;border-radius:9px;border:none;background:#2563EB;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">확인</button>
+      </div></div>`;
+  } else if(pending.length){
+    box.innerHTML=`<button onclick="PMK.open=true;pmkRender();" style="float:right;padding:8px 13px;border-radius:20px;border:1px solid #93C5FD;background:#EFF6FF;color:#1E40AF;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(30,64,175,.18);">📅 보강 신청 ${pending.length}건 (미입력)</button>`;
+  } else box.innerHTML='';
+}
+function pmkClose(){ pmkSetSeen(pmkItems().map(x=>x.key)); PMK.open=false; pmkRender(); }
+function startParentMakeupListen(){
+  if(!db||PMK.started)return; PMK.started=true;
+  try{
+    const from=(()=>{const x=new Date();x.setDate(x.getDate()-1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');})();
+    db.ref('brainingParent/makeup/config/slots').on('value',s=>{PMK.slots=s.val()||{};pmkRender();},e=>console.warn('[보강신청] 시간표 읽기 실패',e&&e.message));
+    db.ref('brainingParent/makeup/book').orderByKey().startAt(from).on('value',s=>{PMK.book=s.val()||{};pmkRender();},e=>console.warn('[보강신청] 신청 읽기 실패',e&&e.message));
+  }catch(e){console.warn('[보강신청]',e);}
+}
 function announceAppBuild(){
   try{ if(db)db.ref('braining/appBuild').set(APP_BUILD).catch(()=>{}); }catch(e){}
 }
@@ -17368,6 +17463,7 @@ function startCloudListen() {
   if (!db || cloudListening) return;
   announceAppBuild();
   cloudListening = true;
+  startParentMakeupListen(); // v118: 학부모 보강 신청 팝업
   // ⚠ 상단 바/설정창의 "연결됨" 표시는 원래 firebase.database()를 호출한 순간(=아직 서버와
   // 실제로 통신해본 적도 없는 시점) 바로 낙관적으로 켜졌었음. 그래서 databaseURL이 잘못됐거나,
   // 보안 규칙이 막혀있거나, 네트워크가 잠깐 끊겼다 이어졌다 하는 상황에서는 실제로는 연결이
