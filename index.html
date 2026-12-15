@@ -1336,7 +1336,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-15-makeup-add-fix-v119'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-15-parent-makeup-manage-v120'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -5909,7 +5909,7 @@ function rMku(){
   };
   const filters=['pending','scheduled','done'];
   const fLabels={pending:'대기중',scheduled:'예약됨',done:'완료'};
-  let out=rAbsMgmt();
+  let out=`<div id="pmk-sec">${pmkSecHtml()}</div>`+rAbsMgmt(); // v120: 학부모 보강 신청
   out+=`<div style="display:flex;gap:6px;margin-bottom:10px;">`;
   filters.forEach(f=>{
     const cnt=D.makeups.filter(m=>m.status===f&&mkuInGroup(m)).length;
@@ -17401,7 +17401,7 @@ function scheduleAutoReloadIfSafe(){
 // 새로 들어온 신청을 화면 오른쪽 아래에 팝업으로 띄운다(관리 사이트 데이터·학부모 데이터 어디에도 쓰지 않음).
 // "확인"을 누른 신청은 이 기기에서만 다시 안 띄운다(선생님 기기마다 각자 한 번씩 보이게).
 const PMK_URL='https://braining-homework.web.app/teacher.html';
-const PMK={book:{},slots:{},started:false,open:false};
+const PMK={book:{},slots:{},cfg:{},offer:{},mine:{},links:{},loaded:false,started:false,open:false,abs:[],bk:[]};
 function pmkSeen(){ try{return JSON.parse(localStorage.getItem('br5_pmk_seen')||'{}')||{};}catch(e){return {};} }
 function pmkSetSeen(keys){ try{const m=pmkSeen();keys.forEach(k=>m[k]=Date.now());
   const cut=Date.now()-60*86400000;Object.keys(m).forEach(k=>{if(m[k]<cut)delete m[k];});
@@ -17421,7 +17421,7 @@ function pmkLine(x){
   return `<div style="padding:8px 10px;border:1px solid #BFDBFE;background:#fff;border-radius:10px;margin-top:6px;">
     <div style="font-size:14px;font-weight:800;color:#1E3A8A;">${esc(x.name||'(이름 없음)')} <span style="font-size:11px;font-weight:600;color:#64748B;">${esc(x.group||'')}</span></div>
     <div style="font-size:13px;color:#0F172A;margin-top:2px;">📅 <b>${esc(pmkDateKo(x.date))} ${esc(x.label)}</b> 보강 선택</div>
-    <div style="font-size:11px;color:#64748B;margin-top:2px;">${x.absDate?esc(pmkDateKo(x.absDate))+' 결석분 · ':''}${x.at?'신청 '+new Date(x.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}${x.entered?' · <span style="color:#16A34A;font-weight:700;">관리사이트 입력함</span>':''}</div>
+    <div style="font-size:11px;color:#64748B;margin-top:2px;">${x.absDate?esc(pmkDateKo(x.absDate))+' 결석분 · ':''}${x.at?'신청 '+new Date(x.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}${x.entered?' · <span style="color:#16A34A;font-weight:700;">일정에 넣음</span>':''}</div>
   </div>`;
 }
 function pmkRender(){
@@ -17438,9 +17438,9 @@ function pmkRender(){
       <div style="display:flex;align-items:center;gap:6px;"><b style="font-size:15px;color:#1E40AF;">🔔 ${fresh.length?'학부모 보강 신청 '+fresh.length+'건':'보강 신청 (미입력 '+pending.length+'건)'}</b>
         <button onclick="pmkClose()" style="margin-left:auto;border:none;background:none;font-size:18px;cursor:pointer;color:#64748B;" title="닫기">✕</button></div>
       ${list.length?list.map(pmkLine).join(''):'<div style="font-size:12px;color:#64748B;margin-top:6px;">아직 입력할 보강 신청이 없어요.</div>'}
-      <div style="font-size:11px;color:#475569;margin-top:8px;line-height:1.5;">보강 일정에 넣은 뒤 학부모 관리 화면에서 <b>입력함</b>을 눌러 두세요.</div>
+      <div style="font-size:11px;color:#475569;margin-top:8px;line-height:1.5;"><b>결석&보강</b> 탭 위쪽 <b>학부모 보강 신청</b>에서 <b>보강 일정에 넣기</b>를 누르면 시간표에 바로 들어가요.</div>
       <div style="display:flex;gap:6px;margin-top:8px;">
-        <a href="${PMK_URL}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:8px;border-radius:9px;border:1px solid #93C5FD;background:#fff;color:#1E40AF;font-size:12px;font-weight:700;text-decoration:none;">신청 현황 열기</a>
+        <button onclick="pmkClose();setTab('mku');" style="flex:1;padding:8px;border-radius:9px;border:1px solid #93C5FD;background:#fff;color:#1E40AF;font-size:12px;font-weight:700;cursor:pointer;">결석&보강에서 처리</button>
         <button onclick="pmkClose()" style="flex:1;padding:8px;border-radius:9px;border:none;background:#2563EB;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">확인</button>
       </div></div>`;
   } else if(pending.length){
@@ -17448,12 +17448,236 @@ function pmkRender(){
   } else box.innerHTML='';
 }
 function pmkClose(){ pmkSetSeen(pmkItems().map(x=>x.key)); PMK.open=false; pmkRender(); }
+// ═══ v120: 학부모 보강 신청 관리 — 학부모 관리 화면(teacher.html)의 "보강 신청"을 결석&보강 탭으로 옮김 ═══
+// 학부모 사이트와 같은 자리(brainingParent/makeup)에 저장하므로 학부모 화면은 그대로 동작한다.
+//  makeup/config = {enabled, days, look, slots:{id:{group,wd,slot,label,cap}}, closed:{날짜:true}}
+//  makeup/offer/{이름_결석일} = {name, kind, opts:{id:{date,slot,label}}}   ← 아이별 보강 날짜 후보
+//  makeup/book/{보강일}/{시간id}/{주소_결석일} = {name,absDate,group,label,at,entered}  ← 학부모 신청
+//  makeup/mine/{주소}/{결석일} = {date,slot,label,at}
+// 새로 생긴 것: 신청 현황의 "보강 일정에 넣기" — 이 앱의 보강 항목을 그 날짜·시간으로 예약하고(시간표에 자동 반영) 입력함으로 표시.
+const PMK_SITE='https://braining-homework.web.app/';
+const PMK_GL={'전체':'전체 반','저학년':'저학년','고학년':'고학년·중등·고등'};
+function pmkAddD(d,n){ const x=new Date(d+'T00:00:00'); x.setDate(x.getDate()+n); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); }
+function pmkFbEsc(k){ return String(k).replace(/[.#$/[\]]/g,c=>({'.':'﹒','#':'＃','$':'＄','/':'／','[':'［',']':'］'})[c]); }
+function pmkOffKey(sid,abs){ return pmkFbEsc(sid)+'_'+abs; }
+function pmkTokenOf(sid){ const lk='main_'+pmkFbEsc(sid); for(const [t,v] of Object.entries(PMK.links||{})){ if(v&&v.links&&v.links[lk])return t; } return null; }
+function pmkSlotOpts(date){ if(!date)return []; return slotDefsForDate(date,WD[new Date(date+'T00:00:00').getDay()])||[]; }
+function pmkWrite(upd,ok){
+  if(!db){alert('클라우드에 연결되어 있지 않아 저장할 수 없어요.');return Promise.resolve(false);}
+  return db.ref('brainingParent').update(upd).then(()=>{if(ok)toast(ok);return true;}).catch(e=>{alert('저장하지 못했습니다: '+(e&&e.message||e));return false;});
+}
+// 보강일이 아직 없는 최근 결석(이 반, 교과 학생만 — 학부모 화면은 교과 주소 기준)
+function pmkAbsList(){
+  const look=pmkAddD(tdk(),-(+(PMK.cfg&&PMK.cfg.look)||30)), dis=new Set((D.dismissedMakeups||[]).map(x=>x.sid+'|'+x.date)), seen=new Set();
+  return (D.makeups||[]).filter(m=>m&&m.studentId&&m.absDate>=look&&m.status==='pending'&&!m.mkDate&&!dis.has(m.studentId+'|'+m.absDate))
+    .filter(m=>{const s=gS(m.studentId);return s&&(s.status||'active')==='active'&&(s.group||'저학년')===ActiveGroup;})
+    .sort((a,b)=>b.absDate.localeCompare(a.absDate)||dispStuName(a.studentId).localeCompare(dispStuName(b.studentId),'ko'))
+    .filter(m=>{const k=m.studentId+'|'+m.absDate;if(seen.has(k))return false;seen.add(k);return true;});
+}
+function pmkBookList(){
+  const out=[];
+  Object.keys(PMK.book||{}).sort().forEach(d=>Object.entries(PMK.book[d]||{}).forEach(([sl,list])=>Object.entries(list||{}).forEach(([k,r])=>{
+    if(!r||typeof r!=='object')return;
+    out.push({d,sl,k,r,label:r.label||((PMK.cfg.slots||{})[sl]||{}).label||''});
+  })));
+  return out.sort((a,b)=>a.d.localeCompare(b.d)||a.label.localeCompare(b.label)||(a.r.at||0)-(b.r.at||0));
+}
+// 학부모 신청 → 이 앱의 보강 항목 찾기(주소로 먼저, 안 되면 이름으로)
+function pmkFindMakeup(x){
+  const tok=x.k.slice(0,x.k.lastIndexOf('_')), abs=x.r.absDate||x.k.slice(x.k.lastIndexOf('_')+1);
+  const cands=(D.makeups||[]).filter(m=>m&&m.absDate===abs&&(gS(m.studentId)?.group||'저학년')!=='사고력');
+  return cands.find(m=>pmkTokenOf(m.studentId)===tok)||cands.find(m=>dispStuName(m.studentId)===dispStuName(x.r.name||''))||null;
+}
+function pmkSlotIdOf(x,mk){
+  if(x.sl.startsWith('p_')){
+    const o=((((PMK.offer||{})[pmkOffKey(mk.studentId,mk.absDate)]||{}).opts)||{})[x.sl.slice(2)];
+    if(o&&o.slot)return o.slot;
+  } else { const c=(PMK.cfg.slots||{})[x.sl]; if(c&&c.slot)return c.slot; }
+  const hit=pmkSlotOpts(x.d).find(s=>s.label===x.label); return hit?hit.id:'';
+}
+function pmkSchedule(i){
+  const x=PMK.bk[i]; if(!x)return;
+  const mk=pmkFindMakeup(x);
+  if(!mk){alert(`${x.r.name||''} 학생의 ${x.r.absDate||''} 결석 보강 항목을 이 앱에서 찾지 못했어요.\n아래 보강 목록에서 직접 예약한 뒤 [입력함만 표시]를 눌러 주세요.`);return;}
+  const slot=pmkSlotIdOf(x,mk);
+  if(!slot){alert(`${x.label} 시간을 이 앱 시간표에서 찾지 못했어요. 아래 보강 목록에서 직접 예약해 주세요.`);return;}
+  if(mk.status==='done'){alert('이 결석 보강은 이미 완료 처리돼 있어요. 필요하면 완료를 되돌린 뒤 다시 눌러 주세요.');return;}
+  if(mk.mkDate&&(mk.mkDate!==x.d||mk.mkSlot!==slot)&&!confirm(`이미 ${mk.mkDate} ${slotLabel(mk.mkSlot)||''}로 예약돼 있어요.\n학부모님이 고른 ${pmkDateKo(x.d)} ${x.label}로 바꿀까요?`))return;
+  mk.mkDate=x.d; mk.mkSlot=slot; mk.mkTimeStart=''; mk.mkTimeEnd='';
+  mk.status='scheduled';
+  if(!/학부모 신청/.test(mk.note||''))mk.note=(mk.note?mk.note+' · ':'')+'📱 학부모 신청';
+  mk._updatedAt=Date.now();
+  autoScheduleMakeup(mk);
+  SD(); renderAll();
+  pmkWrite({[`makeup/book/${x.d}/${x.sl}/${x.k}/entered`]:true},`${dispStuName(mk.studentId)} ${pmkDateKo(x.d)} ${x.label} 보강을 일정에 넣었어요 — 시간표에 자동 반영됨`);
+}
+function pmkEnterOnly(i){ const x=PMK.bk[i]; if(x)pmkWrite({[`makeup/book/${x.d}/${x.sl}/${x.k}/entered`]:true},'입력함으로 표시했어요.'); }
+function pmkCancelBook(i){
+  const x=PMK.bk[i]; if(!x)return;
+  if(!confirm(`${x.r.name||''} 학생의 ${pmkDateKo(x.d)} 보강 신청을 취소할까요?\n학부모님 화면에서는 다시 날짜를 고를 수 있게 됩니다. 취소했다고 학부모님께 꼭 알려 주세요.${x.r.entered?'\n\n※ 이미 일정에 넣었다면 아래 보강 목록의 예약은 따로 고쳐 주세요.':''}`))return;
+  const tok=x.k.slice(0,x.k.lastIndexOf('_')), abs=x.k.slice(x.k.lastIndexOf('_')+1);
+  pmkWrite({[`makeup/book/${x.d}/${x.sl}/${x.k}`]:null,[`makeup/mine/${tok}/${abs}`]:null},'신청을 취소했어요.');
+}
+function pmkToggleOpen(){
+  const on=!!PMK.cfg.enabled;
+  if(on&&!confirm('보강 신청을 닫을까요?\n학부모 화면에서 보강 신청 탭이 사라져요. 이미 들어온 신청은 그대로 남아요.'))return;
+  pmkWrite({'makeup/config/enabled':!on},on?'보강 신청을 닫았어요.':'보강 신청을 열었어요.');
+}
+function pmkSetKind(i,v){ const m=PMK.abs[i]; if(!m)return; const ok=pmkOffKey(m.studentId,m.absDate);
+  pmkWrite({[`makeup/offer/${ok}/kind`]:v,[`makeup/offer/${ok}/name`]:dispStuName(m.studentId)},`${dispStuName(m.studentId)} 결석 사유: ${v==='illness'?'법정 감염병':'개인 사정'}`); }
+function pmkFillTimes(i){
+  const d=document.getElementById('pmk-d-'+i)?.value, sel=document.getElementById('pmk-t-'+i); if(!sel)return;
+  const opts=pmkSlotOpts(d);
+  sel.innerHTML=d?(opts.map(s=>`<option value="${escAttr(s.id)}">${esc(s.label)}</option>`).join('')||'<option value="">시간 없음</option>'):'<option value="">날짜 먼저</option>';
+}
+function pmkAddOffer(i){
+  const m=PMK.abs[i]; if(!m)return;
+  const d=document.getElementById('pmk-d-'+i)?.value, slot=document.getElementById('pmk-t-'+i)?.value;
+  if(!d){toast('날짜를 골라 주세요');return;}
+  if(d<=tdk()){toast('내일 이후 날짜만 넣을 수 있어요');return;}
+  if(isClosure(d)||(PMK.cfg.closed||{})[d]){if(!confirm(`${pmkDateKo(d)}은 휴원일(보강 안 하는 날)이에요. 학부모 화면에는 안 보여요. 그래도 넣을까요?`))return;}
+  const lab=(pmkSlotOpts(d).find(s=>s.id===slot)||{}).label;
+  if(!slot||!lab){toast('시간을 골라 주세요');return;}
+  const ok=pmkOffKey(m.studentId,m.absDate), off=(PMK.offer||{})[ok]||{};
+  if(Object.values(off.opts||{}).some(o=>o&&o.date===d&&o.slot===slot)){toast('이미 넣은 후보예요');return;}
+  const id='o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const upd={[`makeup/offer/${ok}/opts/${id}`]:{date:d,slot,label:lab},[`makeup/offer/${ok}/name`]:dispStuName(m.studentId)};
+  if(!off.kind)upd[`makeup/offer/${ok}/kind`]='personal';
+  pmkWrite(upd,`${dispStuName(m.studentId)} 보강 후보 ${pmkDateKo(d)} ${lab} 추가`);
+}
+function pmkDelOffer(i,id){ const m=PMK.abs[i]; if(m)pmkWrite({[`makeup/offer/${pmkOffKey(m.studentId,m.absDate)}/opts/${id}`]:null},'후보를 지웠어요.'); }
+function pmkCopyMsg(i){
+  const m=PMK.abs[i]; if(!m)return;
+  const t=pmkTokenOf(m.studentId), name=dispStuName(m.studentId), off=(PMK.offer||{})[pmkOffKey(m.studentId,m.absDate)]||{};
+  if(!t){alert('이 학생은 학부모 주소가 아직 발급되지 않았어요. 학부모 관리 화면에서 먼저 발급해 주세요.');return;}
+  if(!Object.keys(off.opts||{}).length&&!Object.keys(PMK.cfg.slots||{}).length&&!confirm('아직 보강 날짜 후보가 없어요. 그래도 문자를 복사할까요?'))return;
+  const [,mm,dd]=m.absDate.split('-').map(Number);
+  const msg='[브레이닝수학] '+name+' 학생 보강 안내\n\n'+
+    '안녕하십니까, 브레이닝수학입니다.\n'+name+' 학생이 '+mm+'월 '+dd+'일 수업에 결석하여 보강 일정을 안내드립니다.\n'+
+    '아래 주소의 보강 신청에서 가능한 날짜와 시간을 골라 주시기 바랍니다.\n\n'+
+    '['+name+' 보강 신청]\n'+PMK_SITE+'?k='+t+'&v=mk\n\n'+
+    (off.kind==='illness'?'법정 감염병으로 인한 결석이므로 보강은 원래 수업 시간대로 진행됩니다.\n':'개인 사정으로 인한 결석 보강은 1시간으로 진행됩니다.\n')+
+    '고르신 뒤에도 보강 전날까지는 날짜를 바꾸거나 취소하실 수 있습니다.';
+  const done=()=>toast(`${name} 보강 안내 문자를 복사했어요${PMK.cfg.enabled?'':' — ⚠ 보강 신청이 닫혀 있어요(위에서 열기)'}`);
+  try{ navigator.clipboard.writeText(msg).then(done,()=>prompt('아래 내용을 복사해 주세요',msg)); }catch(e){ prompt('아래 내용을 복사해 주세요',msg); }
+}
+function pmkSaveCfg(){
+  const days=Math.max(3,Math.min(60,parseInt(document.getElementById('pmk-days')?.value,10)||14));
+  const look=Math.max(1,Math.min(120,parseInt(document.getElementById('pmk-look')?.value,10)||30));
+  pmkWrite({'makeup/config/days':days,'makeup/config/look':look},'설정을 저장했어요.');
+}
+function pmkAddClosed(){ const d=document.getElementById('pmk-close')?.value; if(!d){toast('날짜를 골라 주세요');return;} pmkWrite({[`makeup/config/closed/${d}`]:true},`${pmkDateKo(d)}은 보강을 받지 않아요.`); }
+function pmkDelClosed(d){ pmkWrite({[`makeup/config/closed/${d}`]:null},'지웠어요.'); }
+function pmkNextWd(wd){ let d=pmkAddD(tdk(),1); for(let k=0;k<7&&new Date(d+'T00:00:00').getDay()!==wd;k++)d=pmkAddD(d,1); return d; }
+function pmkFillCommonTimes(){ const wd=+(document.getElementById('pmk-cwd')?.value||1), sel=document.getElementById('pmk-ct'); if(!sel)return;
+  sel.innerHTML=pmkSlotOpts(pmkNextWd(wd)).map(s=>`<option value="${escAttr(s.id)}">${esc(s.label)}</option>`).join(''); }
+function pmkAddCommon(){
+  const g=document.getElementById('pmk-cg')?.value||'전체', wd=+(document.getElementById('pmk-cwd')?.value||1), slot=document.getElementById('pmk-ct')?.value;
+  const cap=Math.max(1,Math.min(30,parseInt(document.getElementById('pmk-ccap')?.value,10)||0));
+  const lab=(pmkSlotOpts(pmkNextWd(wd)).find(s=>s.id===slot)||{}).label;
+  if(!slot||!lab){toast('시간을 골라 주세요');return;}
+  if(Object.values(PMK.cfg.slots||{}).some(x=>x&&+x.wd===wd&&x.slot===slot&&x.group===g)){toast('이미 같은 시간이 있어요');return;}
+  const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  pmkWrite({[`makeup/config/slots/${id}`]:{group:g,wd,slot,label:lab,cap}},`${WD[wd]}요일 ${lab} 공통 보강 시간을 추가했어요.`);
+}
+function pmkDelCommon(id){ const x=(PMK.cfg.slots||{})[id]; if(!x)return;
+  if(!confirm(`${WD[x.wd]}요일 ${x.label} 공통 보강 시간을 지울까요?\n이미 들어온 신청은 그대로 남아요.`))return;
+  pmkWrite({[`makeup/config/slots/${id}`]:null},'지웠어요.'); }
+function pmkSecHtml(){
+  if(ActiveGroup==='사고력')return '';
+  if(!db)return `<div style="padding:9px 12px;margin-bottom:10px;border:1px dashed var(--bdr);border-radius:var(--rs);font-size:12px;color:var(--muted);">📱 학부모 보강 신청은 클라우드에 연결되면 보여요.</div>`;
+  if(!PMK.loaded)return `<div style="padding:9px 12px;margin-bottom:10px;border:1px dashed var(--bdr);border-radius:var(--rs);font-size:12px;color:var(--muted);">📱 학부모 보강 신청 불러오는 중…</div>`;
+  const C=PMK.cfg||{}, t=tdk();
+  PMK.abs=pmkAbsList(); PMK.bk=pmkBookList();
+  const pend=PMK.bk.filter(x=>x.d>=t&&!x.r.entered).length;
+  const chip='display:inline-block;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:700;margin:2px 3px 2px 0;';
+  const btn='padding:5px 10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;';
+  let o=`<details id="pmk-det" ${PMK.secOpen!==false?'open':''} ontoggle="PMK.secOpen=this.open" style="margin-bottom:12px;border:2px solid #93C5FD;border-radius:12px;background:#F8FBFF;">
+  <summary style="cursor:pointer;padding:10px 12px;font-size:14px;font-weight:800;color:#1E40AF;">📱 학부모 보강 신청 <span style="font-size:11px;font-weight:600;color:#64748B;">결석 ${PMK.abs.length}명 · 새 신청 ${pend}건</span></summary>
+  <div style="padding:0 12px 12px;">`;
+  // 열기/닫기
+  o+=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:9px;background:${C.enabled?'#ECFDF5':'#F1F5F9'};margin-bottom:10px;font-size:12px;">
+    <b style="color:${C.enabled?'#047857':'#475569'};">${C.enabled?'● 학부모 화면에 보강 신청이 열려 있어요':'○ 지금은 학부모 화면에 보강 신청이 안 보여요'}</b>
+    <button onclick="pmkToggleOpen()" style="${btn}margin-left:auto;border:1px solid ${C.enabled?'#FCA5A5':'#2563EB'};background:${C.enabled?'#fff':'#2563EB'};color:${C.enabled?'#B91C1C':'#fff'};">${C.enabled?'보강 신청 닫기':'보강 신청 열기'}</button></div>`;
+  // 신청 현황
+  o+=`<div style="font-size:13px;font-weight:800;margin:4px 0 6px;">🔔 학부모님이 고른 보강</div>`;
+  if(!PMK.bk.length)o+=`<div style="font-size:12px;color:var(--muted);padding:4px 0 10px;">아직 들어온 보강 신청이 없어요.</div>`;
+  PMK.bk.forEach((x,i)=>{
+    const past=x.d<t;
+    o+=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin-bottom:6px;border-radius:9px;border:1px solid ${x.r.entered||past?'var(--bdr)':'#3B82F6'};background:#fff;${past?'opacity:.6;':''}">
+      <div style="flex:1;min-width:180px;font-size:12px;">
+        <b style="font-size:14px;">${esc(x.r.name||'')}</b> → <b style="color:#1D4ED8;">${esc(pmkDateKo(x.d))} ${esc(x.label)}</b>${past?' <span style="color:var(--muted);">(지난 날)</span>':''}
+        <div style="color:var(--muted);font-size:11px;margin-top:2px;">${x.r.absDate?esc(pmkDateKo(x.r.absDate))+' 결석분':''}${x.r.at?' · 신청 '+new Date(x.r.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}</div></div>
+      ${x.r.entered?`<span style="${chip}background:#DCFCE7;color:#166534;">✓ 일정에 넣음</span>`
+        :`<button onclick="pmkSchedule(${i})" style="${btn}border:none;background:#2563EB;color:#fff;">📅 보강 일정에 넣기</button><button onclick="pmkEnterOnly(${i})" style="${btn}border:1px solid var(--bdr);background:#fff;color:var(--muted);" title="이미 직접 예약했으면">입력함만 표시</button>`}
+      <button onclick="pmkCancelBook(${i})" style="${btn}border:1px solid #FCA5A5;background:#fff;color:#B91C1C;">취소</button></div>`;
+  });
+  // 결석한 아이별 후보
+  o+=`<div style="font-size:13px;font-weight:800;margin:12px 0 4px;">✏️ 결석한 아이 — 보강 날짜 후보 넣기 <span style="font-size:11px;font-weight:500;color:var(--muted);">(보강일 미정, ${esc(ActiveGroup)})</span></div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:6px;line-height:1.5;">후보를 넣고 <b>문자 복사</b>로 보내면 그 아이 학부모님만 후보 중에서 고릅니다. 개인 사정 결석은 보강 1시간, 법정 감염병은 원래 수업 시간대로 안내돼요.</div>`;
+  if(!PMK.abs.length)o+=`<div style="font-size:12px;color:var(--muted);padding:4px 0;">보강일이 정해지지 않은 최근 결석이 없어요.</div>`;
+  PMK.abs.forEach((m,i)=>{
+    const ok=pmkOffKey(m.studentId,m.absDate), off=(PMK.offer||{})[ok]||{}, tok=pmkTokenOf(m.studentId);
+    const opts=Object.entries(off.opts||{}).filter(([,v])=>v).sort((a,b)=>(a[1].date+a[1].label).localeCompare(b[1].date+b[1].label));
+    const my=tok&&((PMK.mine||{})[tok]||{})[m.absDate];
+    const kind=off.kind||'personal';
+    o+=`<div style="padding:8px 10px;margin-bottom:6px;border-radius:9px;border:1px solid var(--bdr);background:#fff;">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <b style="font-size:14px;">${esc(dispStuName(m.studentId))}</b><span style="font-size:12px;color:var(--muted);">${esc(pmkDateKo(m.absDate))} 결석</span>
+        <select class="fsel" onchange="pmkSetKind(${i},this.value)" style="font-size:12px;padding:3px 6px;width:auto;"><option value="personal" ${kind==='personal'?'selected':''}>개인 사정 (보강 1시간)</option><option value="illness" ${kind==='illness'?'selected':''}>법정 감염병 (원래 시간)</option></select>
+        <span style="margin-left:auto;font-size:12px;">${my?`<span style="${chip}background:#DCFCE7;color:#166534;">학부모 선택: ${esc(pmkDateKo(my.date))} ${esc(my.label||'')}</span>`:tok?'<span style="color:var(--muted);">아직 안 고름</span>':`<span style="${chip}background:#F1F5F9;color:#64748B;">주소 미발급</span>`}</span>
+        ${tok?`<button onclick="pmkCopyMsg(${i})" style="${btn}border:none;background:#0EA5E9;color:#fff;">문자 복사</button>`:''}
+      </div>
+      <div style="margin-top:5px;">${opts.map(([id,v])=>`<span style="${chip}background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;">${esc(pmkDateKo(v.date))} ${esc(v.label)} <a href="#" onclick="event.preventDefault();pmkDelOffer(${i},'${escAttr(id)}')" style="color:#DC2626;text-decoration:none;">✕</a></span>`).join('')||'<span style="font-size:11px;color:var(--muted);">후보 없음</span>'}</div>
+      <div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">
+        <input type="date" class="fi" id="pmk-d-${i}" min="${pmkAddD(t,1)}" onchange="pmkFillTimes(${i})" style="flex:1;min-width:130px;padding:5px 8px;font-size:13px;">
+        <select class="fsel" id="pmk-t-${i}" style="flex:1;min-width:110px;font-size:13px;"><option value="">날짜 먼저</option></select>
+        <button onclick="pmkAddOffer(${i})" style="${btn}border:1px solid #2563EB;background:#fff;color:#2563EB;">후보 추가</button>
+      </div></div>`;
+  });
+  // 설정·공통 시간
+  const cl=Object.keys(C.closed||{}).filter(d=>d>=t).sort();
+  const cs=Object.entries(C.slots||{}).filter(([,x])=>x).sort((a,b)=>(a[1].wd-b[1].wd)||String(a[1].label).localeCompare(b[1].label));
+  const cnt=id=>Object.entries(PMK.book||{}).filter(([d])=>d>=t).reduce((a,[,sl])=>a+Object.keys((sl||{})[id]||{}).length,0);
+  o+=`<details style="margin-top:10px;font-size:12px;"><summary style="cursor:pointer;font-weight:700;color:var(--muted);">⚙ 설정 · 보강 안 하는 날 · 공통 보강 시간</summary>
+    <div style="padding:8px 2px;line-height:2;">
+      학부모님께 <input class="fi" id="pmk-days" type="number" min="3" max="60" value="${+C.days||14}" style="width:60px;padding:3px 6px;display:inline-block;"> 일 앞까지 보여주고,
+      <input class="fi" id="pmk-look" type="number" min="1" max="120" value="${+C.look||30}" style="width:60px;padding:3px 6px;display:inline-block;"> 일 전 결석까지 받기
+      <button onclick="pmkSaveCfg()" style="${btn}border:1px solid var(--bdr);background:#fff;">저장</button><br>
+      보강 안 하는 날: <input class="fi" type="date" id="pmk-close" style="width:auto;padding:3px 6px;display:inline-block;"> <button onclick="pmkAddClosed()" style="${btn}border:1px solid var(--bdr);background:#fff;">추가</button>
+      ${cl.map(d=>`<span style="${chip}background:#F1F5F9;color:#475569;">${esc(pmkDateKo(d))} <a href="#" onclick="event.preventDefault();pmkDelClosed('${d}')" style="color:#DC2626;text-decoration:none;">✕</a></span>`).join('')}
+      <div style="color:var(--muted);font-size:11px;">휴원일로 등록한 날은 따로 넣지 않아도 자동으로 빠져요.</div>
+      <div style="margin-top:6px;font-weight:700;">공통 보강 시간 (매주 반복, 필요할 때만 — 넣으면 결석한 아이 모두에게 후보로 보여요)</div>
+      ${cs.map(([id,x])=>`<div>${esc(PMK_GL[x.group]||x.group)} · ${WD[x.wd]}요일 ${esc(x.label)} · 정원 ${+x.cap}명 · 신청 ${cnt(id)}명 <a href="#" onclick="event.preventDefault();pmkDelCommon('${escAttr(id)}')" style="color:#DC2626;">삭제</a></div>`).join('')||'<div style="color:var(--muted);">없음 (보통은 비워 두고 아이별 후보만 써요)</div>'}
+      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+        <select class="fsel" id="pmk-cg" style="width:auto;font-size:12px;"><option value="전체">전체 반</option><option value="저학년">저학년</option><option value="고학년">고학년·중등·고등</option></select>
+        <select class="fsel" id="pmk-cwd" onchange="pmkFillCommonTimes()" style="width:auto;font-size:12px;">${[1,2,3,4,5,6].map(w=>`<option value="${w}">${WD[w]}</option>`).join('')}</select>
+        <select class="fsel" id="pmk-ct" style="width:auto;font-size:12px;">${pmkSlotOpts(pmkNextWd(1)).map(s=>`<option value="${escAttr(s.id)}">${esc(s.label)}</option>`).join('')}</select>
+        <input class="fi" id="pmk-ccap" type="number" min="1" max="30" value="3" style="width:56px;padding:3px 6px;"> 명
+        <button onclick="pmkAddCommon()" style="${btn}border:1px solid var(--bdr);background:#fff;">시간 추가</button>
+      </div></div></details>`;
+  o+=`</div></details>`;
+  return o;
+}
+// 다른 선생님/학부모님이 바꾸면 그 부분만 다시 그림(날짜·시간을 고르는 중이면 건드리지 않음)
+function pmkSecRefresh(){
+  if(typeof TAB==='undefined'||TAB!=='mku')return;
+  const el=document.getElementById('pmk-sec'); if(!el)return;
+  const a=document.activeElement;
+  if(a&&el.contains(a)&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){ PMK.dirty=true; return; }
+  const sc=window.scrollY; el.innerHTML=pmkSecHtml(); window.scrollTo(0,sc); PMK.dirty=false;
+}
+document.addEventListener('focusout',()=>{ if(PMK.dirty)setTimeout(()=>{ if(PMK.dirty)pmkSecRefresh(); },400); });
 function startParentMakeupListen(){
   if(!db||PMK.started)return; PMK.started=true;
   try{
-    const from=(()=>{const x=new Date();x.setDate(x.getDate()-1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');})();
-    db.ref('brainingParent/makeup/config/slots').on('value',s=>{PMK.slots=s.val()||{};pmkRender();},e=>console.warn('[보강신청] 시간표 읽기 실패',e&&e.message));
-    db.ref('brainingParent/makeup/book').orderByKey().startAt(from).on('value',s=>{PMK.book=s.val()||{};pmkRender();},e=>console.warn('[보강신청] 신청 읽기 실패',e&&e.message));
+    const from=pmkAddD(tdk(),-7);
+    const warn=w=>e=>console.warn('[보강신청] '+w+' 읽기 실패',e&&e.message);
+    db.ref('brainingParent/makeup/config').on('value',s=>{PMK.cfg=s.val()||{};PMK.slots=PMK.cfg.slots||{};PMK.loaded=true;pmkRender();pmkSecRefresh();},warn('설정'));
+    db.ref('brainingParent/makeup/book').orderByKey().startAt(from).on('value',s=>{PMK.book=s.val()||{};pmkRender();pmkSecRefresh();},warn('신청'));
+    db.ref('brainingParent/makeup/offer').on('value',s=>{PMK.offer=s.val()||{};pmkSecRefresh();},warn('후보'));
+    db.ref('brainingParent/makeup/mine').on('value',s=>{PMK.mine=s.val()||{};pmkSecRefresh();},warn('학부모 선택'));
+    db.ref('brainingParent/links').on('value',s=>{PMK.links=s.val()||{};pmkSecRefresh();},warn('학부모 주소'));
   }catch(e){console.warn('[보강신청]',e);}
 }
 function announceAppBuild(){
