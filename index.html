@@ -1336,7 +1336,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-15-parent-makeup-manage-v120'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-16-his-prog-v122'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -5256,19 +5256,24 @@ function rHisSrch(){
 // 안 주면 기존 학생기록과 완전히 같은 "이 학생 소속 반 하나"만 보여주는 방식 그대로 유지.
 // afterStatCardHtml: 이름/기본정보 카드(sp-card) 바로 아래(통계 배너들보다 위)에 끼워 넣을 내용
 // (통합검색의 보강 현황 — 이름이 먼저 보이고 그 아래에 보강이 오도록).
-function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml){
+function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml,mergeIds){
   const s=gS(sid);if(!s)return`<div class="empty">학생 없음</div>`;
+  // v121: 통합검색에서 열 때만(mergeIds) 같은 아이의 다른 반(사고력·저학년·고학년) 기록도 함께 모은다.
+  // 학생기록 탭은 예전처럼 그 반 기록만 보여준다(mergeIds 없음). 기록마다 _sid로 실제 주인을 기억해서
+  // 수정·삭제·직전숙제는 그 반 기록 기준으로 처리된다.
+  const recIds=[sid,...(mergeIds||[]).filter(x=>x&&x!==sid&&gS(x))];
+  const merged=recIds.length>1;
   const sessions=[];
-  Object.entries(D.R).forEach(([date,dr])=>{
-    const r=dr[sid];if(!r)return;
+  recIds.forEach(id=>Object.entries(D.R).forEach(([date,dr])=>{
+    const r=dr&&dr[id];if(!r)return;
     const dt=new Date(date+'T00:00:00');
-    const dateSC=getSCForDate(date);const dateSlot=r.slot||(function(){const dsc=dateSC[WD[dt.getDay()]]||{};for(const[sl,ids]of Object.entries(dsc)){if(ids.includes(sid))return sl;}return'';})();
-    sessions.push({date,dayName:WD[dt.getDay()],slot:dateSlot,...r});
-  });
+    const dateSC=getSCForDate(date);const dateSlot=r.slot||(function(){const dsc=dateSC[WD[dt.getDay()]]||{};for(const[sl,ids]of Object.entries(dsc)){if(ids.includes(id))return sl;}return'';})();
+    sessions.push({date,dayName:WD[dt.getDay()],slot:dateSlot,...r,_sid:id});
+  }));
   sessions.sort((a,b)=>b.date.localeCompare(a.date));
   const today=tdk();
   // isRealLesson 기준으로 필터 (getSessionStats와 동일한 로직)
-  const realSessions=sessions.filter(x=>x.date<=today&&isRealLesson(x.date,sid,x));
+  const realSessions=sessions.filter(x=>x.date<=today&&isRealLesson(x.date,x._sid||sid,x));
   // ⚠ 예전엔 연동된 상대(사고력↔저학년)의 수업 기록을 여기서 한 줄로 합쳐서 같이 보여줬는데,
   // 담임도 수업 내용도 완전히 다른 별개의 수업이라 "저학년에서 입력한 숙제·특이사항이 사고력 쪽에
   // 뜬다"는 혼란을 일으켰다. 이제 이 학생 자신의 기록만 보여주고, linkId는 결석 동시 처리 등
@@ -5364,7 +5369,9 @@ function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml){
   // v98: 여기까지(학생 카드·배너)는 항상 위에 보이고, 아래 내용은 세부 탭으로 나눠서 하나씩 보여줌
   const _hisHead=out; out='';
   // ═══ 🏆 월말평가 성적 (성적관리에서 입력한 기록 전체) ═══
-  const meScoresHist=(typeof getMEScores==='function'?getMEScores(sid):(D.meScores||[]).filter(m=>m.sid===sid));
+  const meOf=id=>(typeof getMEScores==='function'?getMEScores(id):(D.meScores||[]).filter(m=>m.sid===id));
+  // v121: 통합검색(merged)에서는 다른 반 월말평가도 함께
+  const meScoresHist=merged?(()=>{const seen=new Set();return recIds.flatMap(meOf).filter(m=>{const k=m.id||JSON.stringify(m);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>(b.date||'').localeCompare(a.date||''));})():meOf(sid);
   if(meScoresHist.length){
     // 같은 달에 재시험 등으로 여러 번 응시했으면 "N차 응시" 배지를 붙여서 구분되게 표시
     const meTotalByMonth={};
@@ -5480,13 +5487,14 @@ function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml){
 
   // ⚠ 예전엔 연동된 상대의 기록까지 여기서 한 줄로 합쳐서 보여줬는데(담임·숙제·특이사항이 서로
   // 다른 별개의 수업인데도 섞여 보이는 혼란을 일으켰다), 이제 이 학생 자신의 기록만 보여준다.
-  const timeline=realSessions.map(x=>Object.assign({},x,{_sid:sid,_stu:s,_prog:s.group||'저학년'}))
-    .sort((a,b)=>b.date.localeCompare(a.date));
+  const timeline=realSessions.map(x=>{const xs=x._sid||sid,st=gS(xs)||s;return Object.assign({},x,{_sid:xs,_stu:st,_prog:st.group||'저학년'});})
+    .sort((a,b)=>b.date.localeCompare(a.date)||String(a._prog).localeCompare(String(b._prog)));
+  const mergedCnt=merged?recIds.map(id=>{const st=gS(id);const n=realSessions.filter(x=>x._sid===id).length;return `${classLabelOf(st)} ${n}회`;}).join(' · '):'';
   out+=`<div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px;">
-    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;"><i class="ti ti-calendar" style="font-size:12px;vertical-align:-1px;"></i> 수업 기록 (${tot}회${closedCnt?` · 휴원${closedCnt}회 제외`:''})</div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;"><i class="ti ti-calendar" style="font-size:12px;vertical-align:-1px;"></i> 수업 기록 (${merged?'모든 반 합계 ':''}${tot}회${merged?` — ${esc(mergedCnt)}`:''}${closedCnt?` · 휴원${closedCnt}회 제외`:''})</div>
     <button onclick="confirmClearAllRecords('${sid}')" style="font-size:11px;color:var(--dan);background:var(--dan-l);border:1px solid var(--dan-b);border-radius:20px;padding:3px 10px;cursor:pointer;display:flex;align-items:center;gap:3px;"><i class="ti ti-trash" style="font-size:11px;"></i> 전체 초기화</button>
   </div>`;
-  if(!totAll&&!timeline.length)return hisAssemble(sid,_hisHead,{rec:out+`<div class="empty"><i class="ti ti-calendar-off"></i>수업 기록 없음</div>`,me:_secME,nb:_secNB,mon:_secMon},{rec:0,nb:_nbCnt});
+  if(!totAll&&!timeline.length)return hisAssemble(sid,_hisHead,{rec:out+`<div class="empty"><i class="ti ti-calendar-off"></i>수업 기록 없음</div>`,me:_secME,nb:_secNB,mon:_secMon},{rec:0,nb:_nbCnt,me:merged?meScoresHist.length:null});
 
   // 📌 누적 교재 히스토리 — "여태까지 어떤 교재/단원을 나갔는지"를 개별 수업 기록과 별도로,
   // 교재별로 묶어서 한눈에 보여준다.
@@ -5544,7 +5552,7 @@ function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml){
       :'';
     out+=`<div class="hsc" style="border-left-color:${closed?'#CBD5E1':ac};${closed?'opacity:.65;':''}">
       <div class="hsc-head">
-        <div><span class="hsc-date">${x.date} (${x.dayName})</span><span class="hsc-slot"> ${slotLabel(x.slot)}</span>${extraBadge}${closed?'<span style="margin-left:5px;font-size:10px;background:#F1F5F9;color:var(--muted);padding:1px 6px;border-radius:10px;border:1px solid var(--bdr);">🚫휴원</span>':''}</div>
+        <div>${merged?linkProgPill(x._prog)+' ':''}<span class="hsc-date">${x.date} (${x.dayName})</span><span class="hsc-slot"> ${slotLabel(x.slot)}</span>${extraBadge}${closed?'<span style="margin-left:5px;font-size:10px;background:#F1F5F9;color:var(--muted);padding:1px 6px;border-radius:10px;border:1px solid var(--bdr);">🚫휴원</span>':''}</div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           <span class="badge b-${x.attend||'출석'}">${x.attend||'출석'}</span>
           ${isSagoEntry?(x.sagoUnderstand?`<span style="font-size:10px;padding:1px 7px;border-radius:10px;font-weight:700;background:${understandStyle[x.sagoUnderstand].bg};color:${understandStyle[x.sagoUnderstand].fg};">이해도 ${x.sagoUnderstand}</span>`:''):`<span class="badge b-${x.hwStatus||'완료'}">${x.hwStatus||'완료'}</span>`}
@@ -5566,6 +5574,7 @@ function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml){
           :(slotCurrHist||x.curriculum)?`<span style="font-size:12px;color:var(--muted);">${esc(slotCurrHist||x.curriculum)}</span>`:''}
       </div>
       ${prevHwShow?`<div class="hsc-row"><i class="ti ti-history" style="font-size:11px;"></i> 직전숙제: <span style="color:${(()=>{const d3=prevHwDateHist?Math.round((new Date(x.date)-new Date(prevHwDateHist))/(1000*60*60*24)):0;return d3>7?'#CBD5E1':'#475569';})()};font-weight:600;">${esc(prevHwShow)}</span>${prevHwDateHist?(()=>{const d2=Math.round((new Date(x.date)-new Date(prevHwDateHist))/(1000*60*60*24));return ` <span style="font-size:10px;color:${d2>7?'#CBD5E1':'var(--muted)'};">${prevHwDateHist}${d2>0?` (${d2}일 전)`:''}${prevHwRec?._hwBy?` · ${esc(dispTeacherName(prevHwRec._hwBy))}`:''}</span>`;})():''}</div>`:''}
+      ${(x.todayProg||'').trim()?`<div class="hsc-row" style="color:#0F766E;font-weight:700;font-size:12.5px;">📖 오늘 진도: ${esc(x.todayProg.trim())}${x._progBy?` <span style="font-size:10px;font-weight:400;color:var(--muted);">(${esc(dispTeacherName(x._progBy))})</span>`:''}</div>`:''}
       ${x.todayHw?`<div class="hsc-hw">📋 오늘숙제: ${esc(x.todayHw)}${x._hwBy?` <span style="font-size:10px;font-weight:400;color:var(--muted);">(${esc(dispTeacherName(x._hwBy))})</span>`:''}</div>`:''}
       ${xNbArr.map(nb=>`<div style="font-size:12px;color:#14532D;margin:3px 0;">📚 새 책 시작: <strong>${esc(nb.title)}</strong>${nb.subject?` <span style="color:var(--muted);">(${esc(nb.subject)})</span>`:''}</div>`).join('')}
       ${x.unitTest?`<div class="hsc-ut">📝 ${esc(x.unitTest.type)} ${x.unitTest.level||''} ${x.unitTest.number||''} · 점수: ${esc(x.unitTest.score)||'-'} · ${esc(x.unitTest.pass)||'-'}${x.unitTest.inProgress?' <span style="color:#92400E;font-weight:700;">⏳ 진행중(다음시간에 이어서)</span>':''}</div>`:''}
@@ -5611,7 +5620,7 @@ function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml){
       </div>`;
     }
   }
-  return hisAssemble(sid,_hisHead,{rec:out,me:_secME,nb:_secNB,mon:_secMon},{rec:totAll,nb:_nbCnt});
+  return hisAssemble(sid,_hisHead,{rec:out,me:_secME,nb:_secNB,mon:_secMon},{rec:totAll,nb:_nbCnt,me:merged?meScoresHist.length:null});
 
 }
 // v98: 학생기록 상세의 세부 탭 — 수업기록(기본) · 월말평가 성적 · 새책 시작 이력 · 월별 수업 현황
@@ -5619,7 +5628,7 @@ function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml){
 let HIS_SUB={sid:null,tab:'rec'};
 function hisAssemble(sid,head,secs,cnt){
   if(HIS_SUB.sid!==sid)HIS_SUB={sid,tab:'rec'};
-  const meCnt=(typeof getMEScores==='function'?getMEScores(sid):[]).length;
+  const meCnt=cnt.me!=null?cnt.me:(typeof getMEScores==='function'?getMEScores(sid):[]).length;
   const tabs=[['rec','📅 수업기록',cnt.rec],['me','🏆 월말평가 성적',meCnt],['nb','📚 새책 시작 이력',cnt.nb],['mon','📊 월별 수업 현황',null]];
   const cur=tabs.some(t=>t[0]===HIS_SUB.tab)?HIS_SUB.tab:'rec';
   const bar=`<div style="display:flex;gap:0;margin:14px 0 10px;border-bottom:2px solid var(--bdr);overflow-x:auto;scrollbar-width:none;">${tabs.map(([k,l,n])=>{const on=k===cur;return `<button onclick="HIS_SUB={sid:'${esc(sid)}',tab:'${k}'};renderAll()" style="flex-shrink:0;padding:9px 14px;border:none;border-bottom:3px solid ${on?'var(--pri2)':'transparent'};margin-bottom:-2px;background:none;color:${on?'var(--pri2)':'var(--muted)'};font-size:13px;font-weight:${on?800:600};cursor:pointer;white-space:nowrap;">${l}${n!=null?` <span style="font-size:11px;font-weight:600;color:${on?'var(--pri2)':'#94A3B8'};">${n}</span>`:''}</button>`;}).join('')}</div>`;
@@ -5707,7 +5716,8 @@ function rUniSrch(){
 // 시간표도 연동된 모든 반을 합친 버전으로 바꿔치기한다(학생기록 탭 자체는 원래 방식 그대로).
 function rUniDet(sid){
   const backFn="UniSid=null;UniSearch='';clearSearchBoxUI();renderAll()";
-  return rHisDet(sid,backFn,null,renderMultiGroupSchedulePills(sid),rUniClassesBox(sid)+rUniAbsenceQuick(sid)+rUniMakeupSection(sid));
+  const allIds=allGroupMembersFor(sid).map(m=>m.id);
+  return rHisDet(sid,backFn,null,renderMultiGroupSchedulePills(sid),rUniClassesBox(sid)+rUniAbsenceQuick(sid)+rUniMakeupSection(sid),allIds);
 }
 // v105: 통합검색 상세 — 이 아이가 다니는(다녔던) 반 목록. 반마다 시간표 수정·이 반만 그만두기를 바로 할 수 있게.
 function rUniClassesBox(sid){
