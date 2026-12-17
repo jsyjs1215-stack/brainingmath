@@ -1343,7 +1343,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-17-sago-perday-v127'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-17-lo-board-v128'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -4576,6 +4576,83 @@ function rSagoClassBoard(){
       ${SLOTS_AUG.map(sl=>`<tr><td style="padding:3px 6px;color:var(--muted);white-space:nowrap;vertical-align:top;padding-top:9px;font-size:11px;">${esc(sl.label)}</td>${SAGO_DAYS.map(d=>cell(d,sl)).join('')}</tr>`).join('')}
     </table></div>`;
 }
+
+// v128: 저학년 교과 반 편성표 — 요일(월~금) × 시간 칸에 아이 이름을 넣는다. 한 아이가 여러 칸에 들어갈 수 있다.
+const NY_DET={lo:false,sg:false};
+function nyLoKids(){return (D.S||[]).filter(s=>s&&(s.group||'저학년')==='저학년'&&s.status!=='퇴원'&&!String(s.id).startsWith('__'));}
+function nyFindLo(name){
+  name=String(name||'').trim();if(!name)return null;
+  const ks=nyLoKids();
+  const ex=ks.filter(s=>dispStuName(s.id)===name||s.id===name);
+  if(ex.length===1)return ex[0];
+  if(ex.length>1)return 'many';
+  const m=ks.filter(s=>dispStuName(s.id).includes(name));
+  return m.length===1?m[0]:(m.length>1?'many':null);
+}
+function nyLoAdd(day,slot,text){
+  const names=String(text||'').split(/[,\s·\/]+/).filter(Boolean);
+  if(!names.length)return;
+  const ok=[],bad=[],twice=[];
+  names.forEach(n=>{
+    const s=nyFindLo(n);
+    if(!s||s==='many'){bad.push(n+(s==='many'?'(여러 명)':''));return;}
+    const before=nyPlannedSlots(s.id);
+    if(before.includes(day+'|'+slot)){ok.push(dispStuName(s.id));return;}
+    if(before.some(ds=>ds.split('|')[0]===day))twice.push(dispStuName(s.id));
+    const nl=before.concat([day+'|'+slot]);
+    nl.sort((a,b)=>DAYS.indexOf(a.split('|')[0])-DAYS.indexOf(b.split('|')[0])||a.localeCompare(b));
+    nyPutRaw(s.id,{slots:nl});ok.push(dispStuName(s.id));
+  });
+  NY_FOCUS='nylo-'+day+'-'+slot;
+  clearSCForDateCache();SD();renderAll();
+  toast(`${day} ${slotLabelForPeriod('aug',slot)}: ${ok.length}명 배정${twice.length?` (같은 요일에 다른 시간도 있음: ${twice.join(', ')} — 잘못이면 ✕로 빼주세요)`:''}${bad.length?` · 못 찾음: ${bad.join(', ')}`:''}`);
+}
+function nyStartFreshLo(){
+  const ks=nyLoKids();
+  if(!confirm(`저학년 아이 ${ks.length}명의 새 시간표를 모두 비우고 처음부터 반 편성을 할까요?\n\n(지금 시간표·기록은 그대로예요. 적용일 전까지 반 편성표에서 아이들을 다시 넣으면 돼요)`))return;
+  ks.forEach(s=>nyPutRaw(s.id,{slots:'none'}));
+  clearSCForDateCache();SD();renderAll();toast('저학년 반 편성을 비웠어요 — 각 칸에 이름을 입력하세요');
+}
+function nyLoKeepAll(){
+  const ks=nyLoKids().filter(s=>!(nyGet(s.id)&&nyGet(s.id).slots!==undefined));
+  if(!ks.length)return;
+  ks.forEach(s=>nyPutRaw(s.id,{slots:nyCurSlots(s.id).length?nyCurSlots(s.id):'none'}));
+  clearSCForDateCache();SD();renderAll();toast(`${ks.length}명은 지금 시간표 그대로 새 시간표에 넣었어요 — 바뀌는 칸만 고치세요`);
+}
+function rLoClassBoard(){
+  const kids=nyLoKids();
+  const GO=['07','1','2','3','4','5','6'];
+  const unassigned=kids.filter(s=>!nyPlannedSlots(s.id).length);
+  const planned=kids.filter(s=>nyGet(s.id)&&nyGet(s.id).slots!==undefined).length;
+  const perWeek={};kids.forEach(s=>{const n=nyPlannedSlots(s.id).length;if(n)perWeek[n]=(perWeek[n]||0)+1;});
+  const cell=(day,sl)=>{
+    const mem=kids.filter(s=>nyPlannedSlots(s.id).includes(day+'|'+sl.id)).sort((a,b)=>GO.indexOf(a.grade)-GO.indexOf(b.grade)||a.id.localeCompare(b.id,'ko'));
+    return `<td style="padding:5px;border:1px solid #BFDBFE;vertical-align:top;background:#fff;min-width:150px;">
+      <div style="font-size:11px;font-weight:700;color:${mem.length?'#1D4ED8':'var(--muted)'};text-align:right;margin-bottom:3px;">${mem.length}명</div>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px;">${mem.map(s=>`<span style="font-size:11.5px;background:#F8FAFC;border:1px solid #BFDBFE;border-radius:10px;padding:1px 4px 1px 6px;white-space:nowrap;"><span style="font-size:9.5px;color:var(--muted);">${esc(GL[s.grade]||'')}</span> ${esc(dispStuName(s.id))}<a href="javascript:void(0)" title="이 칸에서 빼기" onclick="nyClassRemove(${escAttr(JSON.stringify(s.id))},'${day}','${sl.id}')" style="color:#9CA3AF;text-decoration:none;margin-left:3px;">✕</a></span>`).join('')}</div>
+      <input id="nylo-${day}-${sl.id}" list="ny-lo-names" placeholder="+ 이름 후 Enter" style="width:100%;box-sizing:border-box;padding:4px 5px;border:1px dashed #93C5FD;border-radius:6px;font-size:11.5px;"
+        onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();nyLoAdd('${day}','${sl.id}',this.value);}" onchange="if(this.value&&nyFindLo(this.value)&&nyFindLo(this.value)!=='many'){nyLoAdd('${day}','${sl.id}',this.value);}">
+    </td>`;
+  };
+  if(NY_FOCUS&&NY_FOCUS.startsWith('nylo-')){const f=NY_FOCUS;NY_FOCUS=null;setTimeout(()=>{const e=document.getElementById(f);if(e){e.focus();}},60);}
+  const notStarted=kids.length-planned;
+  return `<div style="font-size:12px;color:#1E40AF;line-height:1.6;margin-bottom:6px;">
+      <b>반 편성표</b> — 아이 이름을 입력하고 Enter를 누르면 그 요일·시간에 들어가요. 오는 요일마다 그 칸에 넣어 주세요(주 1회·2회·3회 모두 가능).
+      여러 명은 띄어쓰기나 쉼표로 한 번에 넣어도 돼요. 잘못 넣었으면 이름 옆 ✕.</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+      <button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="nyStartFreshLo()">🧹 전체 새로 편성 (모두 비우고 시작)</button>
+      ${notStarted?`<button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="nyLoKeepAll()">📋 나머지 ${notStarted}명은 지금 시간표로 채우기</button>`:''}
+      <span style="font-size:11.5px;color:var(--muted);">새 시간표가 정해진 아이 ${planned}/${kids.length}명${Object.keys(perWeek).length?' · '+Object.keys(perWeek).sort().map(n=>`주 ${n}회 ${perWeek[n]}명`).join(' · '):''}</span></div>
+    ${unassigned.length?`<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:var(--rs);padding:7px 9px;margin-bottom:8px;font-size:12px;">
+      <b style="color:#B91C1C;">⚠ 아직 시간이 없는 아이 ${unassigned.length}명</b> <span style="color:#991B1B;font-size:11px;">— 이대로 적용되면 교과 시간표가 비어요. 그만두는 아이면 학생관리에서 퇴원 처리해 주세요.</span>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;">${unassigned.map(s=>`<span style="background:#fff;border:1px solid #FCA5A5;border-radius:10px;padding:1px 7px;font-size:11.5px;"><span style="font-size:9.5px;color:var(--muted);">${esc(GL[s.grade]||'')}</span> ${esc(dispStuName(s.id))}</span>`).join('')}</div></div>`:(planned?`<div style="font-size:12px;color:#047857;margin-bottom:8px;">✅ 모든 저학년 아이에게 시간이 정해졌어요</div>`:'')}
+    ${!planned?`<div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">아래 칸은 지금 시간표예요. 시간표가 전체적으로 바뀌면 먼저 <b>🧹 전체 새로 편성</b>을 누르고 시작하세요. (몇 명만 바뀌면 그 아이만 ✕로 빼고 새 칸에 넣으면 돼요)</div>`:''}
+    <datalist id="ny-lo-names">${kids.map(s=>`<option value="${escAttr(dispStuName(s.id))}">`).join('')}</datalist>
+    <div style="overflow-x:auto;"><table style="border-collapse:collapse;font-size:12px;">
+      <tr><th style="padding:4px 6px;"></th>${DAYS.map(d=>`<th style="padding:4px 6px;">${d}</th>`).join('')}</tr>
+      ${SLOTS_AUG.map(sl=>`<tr><td style="padding:3px 6px;color:var(--muted);white-space:nowrap;vertical-align:top;padding-top:9px;font-size:11px;">${esc(sl.label)}</td>${DAYS.map(d=>cell(d,sl)).join('')}</tr>`).join('')}
+    </table></div>`;
+}
 function rNyPlanSection(){
   const m=nyMeta();
   const date=(m&&m.date)||NY_DEFAULT_DATE;
@@ -4603,15 +4680,18 @@ function rNyPlanSection(){
     out+=`<div class="empty" style="padding:18px;">예약한 새 시간표·레벨이 적용됐어요. 다음에 또 바꿀 때 "새로 예약하기"를 누르세요.</div>`;
     return out;
   }
-  // 저학년 시간표
-  const slots=SLOTS_AUG;
-  out+=`<div style="font-size:14px;font-weight:800;margin:6px 0 4px;">📚 저학년 새 시간표 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">— 바뀌는 아이만 "바꾸기"를 눌러 새 칸을 체크하세요. 안 바꾼 아이는 지금 그대로예요.</span></div>`;
+  // 저학년(교과) 시간표 — v128: 반 편성표 + 아이별 보기
+  out+=`<div style="font-size:14px;font-weight:800;margin:6px 0 4px;">📚 저학년 교과 새 시간표</div>`;
+  out+=`<div style="border:1px solid #93C5FD;border-radius:var(--r);padding:12px;margin:6px 0 10px;background:#EFF6FF;">${rLoClassBoard()}</div>`;
+  out+=`<details ${NY_DET.lo||(NY_OPEN&&lo.some(s=>s.id===NY_OPEN))?'open':''} ontoggle="NY_DET.lo=this.open" style="margin-bottom:10px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;padding:4px 0;">아이별로 보기·고치기 (지금 → 새 시간표)</summary>`;
   out+=lo.map(s=>nyStuRow(s,DAYS,false,date)).join('')||'<div class="empty">저학년 학생이 없어요</div>';
+  out+=`</details>`;
   // 사고력: 개편 설정 → 새 시간표 → 레벨
   out+=`<div style="font-size:14px;font-weight:800;margin:18px 0 4px;">🧩 사고력 새 시간표·레벨</div>`;
   out+=rSagoV2Box(date);
-  out+=`<div style="font-size:12.5px;font-weight:700;margin:8px 0 4px;">사고력 아이별 새 시간표 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">— 바뀌는 아이만 "바꾸기". 월~목만 있어요.</span></div>`;
+  out+=`<details ${NY_DET.sg||(NY_OPEN&&sg.some(s=>s.id===NY_OPEN))?'open':''} ontoggle="NY_DET.sg=this.open" style="margin-bottom:10px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;padding:4px 0;">사고력 아이별로 보기·고치기 (지금 → 새 시간표 · 새 레벨)</summary>`;
   out+=sg.map(s=>nyStuRow(s,SAGO_DAYS,true,date)).join('');
+  out+=`</details>`;
   out+=`<div style="font-size:12.5px;font-weight:700;margin:14px 0 4px;">사고력 레벨 직접 지정 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">— ${sagoV2Cfg()?'보통은 반 레벨로 자동으로 정해져요. 예외인 아이만 고르세요.':'바뀌는 아이만 새 레벨을 고르세요. "그대로"면 지금 레벨 유지.'}</span></div>`;
   out+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;">`+sg.map(s=>{
     const v=nyGet(s.id);const nl=v&&v.level;const c=levelColor(s.level);
