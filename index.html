@@ -1343,7 +1343,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-17-sago-board-v126'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-17-sago-perday-v127'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -4430,8 +4430,13 @@ function sagoV2From(){const v=sagoV2Cfg();if(!v)return null;if(v.from)return v.f
 function sagoV2On(date){const f=sagoV2From();return !!f&&(date||tdk())>=f;}
 function sagoV2Teacher(day){const v=sagoV2Cfg();return ((v&&v.teachers)||SAGO_V2_DEFAULT_TEACHERS)[day]||'';}
 function sagoFrozenFor(date){const v=sagoV2Cfg();return (v&&v.from&&v.frozenSago&&date<v.from)?v.frozenSago:null;}
-function sagoClassKey(day,slot){return (day==='월'||day==='수'?'월수':'화목')+'|'+slot;}
-function sagoClassLevel(day,slot){const v=(D.nyPlan||{})['sl_'+sagoClassKey(day,slot)];return (v&&!v.del&&v.level)||'';}
+function sagoClassKey(day,slot){return day+'|'+slot;}
+function sagoClassLevel(day,slot){
+  const v=(D.nyPlan||{})['sl_'+sagoClassKey(day,slot)];
+  if(v)return (!v.del&&v.level)||'';
+  const old=(D.nyPlan||{})['sl_'+(day==='월'||day==='수'?'월수':'화목')+'|'+slot]; // v126 월수/화목 묶음 시절 값
+  return (old&&!old.del&&old.level)||'';
+}
 function dayTeacherSet(day,date){return sagoV2On(date)?[sagoV2Teacher(day)].filter(Boolean):(DAY_TEACHER_SET[day]||[]);}
 function sagoTeacherList(date){return sagoV2On(date)?[...new Set(SAGO_DAYS.map(sagoV2Teacher).filter(Boolean))]:TEACHERS_SAGO;}
 function nyAutoLevelFromSlots(list){
@@ -4447,7 +4452,7 @@ function sagoV2Put(patch){
   if(!nyMeta())D.nyPlan.meta={date:NY_DEFAULT_DATE,appliedAt:0,_u:Date.now()};
   clearSCForDateCache();SD();renderAll();
 }
-function sagoV2SetTeacher(pair,t){const v=sagoV2Cfg()||{};const ts=Object.assign({},SAGO_V2_DEFAULT_TEACHERS,v.teachers||{});(pair==='월수'?['월','수']:['화','목']).forEach(d=>ts[d]=t);sagoV2Put({teachers:ts});}
+function sagoV2SetTeacher(day,t){const v=sagoV2Cfg()||{};const ts=Object.assign({},SAGO_V2_DEFAULT_TEACHERS,v.teachers||{});ts[day]=t;sagoV2Put({teachers:ts});}
 function sagoV2Off(){if(!confirm('사고력 개편 예약을 끌까요? (반 레벨표는 남겨둬요)'))return;if(!D.nyPlan)D.nyPlan={};D.nyPlan.sagoV2={del:true,_u:Date.now()};clearSCForDateCache();SD();renderAll();}
 function sagoSetClassLevel(key,lv){if(!D.nyPlan)D.nyPlan={};D.nyPlan['sl_'+key]=lv?{level:lv,_u:Date.now()}:{del:true,_u:Date.now()};clearSCForDateCache();SD();renderAll();}
 function nyPlannedSlots(sid){const v=nyGet(sid);return v&&v.slots!==undefined?nySlotsList(v):nyCurSlots(sid);}
@@ -4484,24 +4489,18 @@ function rSagoV2Box(date){
     <div style="font-size:13px;font-weight:700;color:#5B21B6;">사고력 개편 예약이 꺼져 있어요</div>
     <div style="font-size:11.5px;color:#6D28D9;margin:3px 0 8px;">켜면 적용일부터 요일마다 선생님 한 분, 시간마다 반 하나로 바뀌고 반 레벨로 아이 레벨이 자동으로 정해져요.</div>
     <button class="btn btn-pri" style="padding:7px 12px;font-size:12px;" onclick="sagoV2Put({})">사고력 개편 예약 켜기</button></div>`;
-  const tSel=(pair)=>{const cur=sagoV2Teacher(pair==='월수'?'월':'화');return `<select class="fsel" style="width:auto;padding:4px 6px;font-size:12px;" onchange="sagoV2SetTeacher('${pair}',this.value)">${TEACHERS_SAGO.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</select>`;};
-  const pairs=['월수','화목'];
-  const planned=(D.S||[]).filter(s=>s&&(s.group||'저학년')==='사고력'&&s.status!=='퇴원').map(s=>({s,sl:nyPlannedSlots(s.id)}));
-  const countIn=(pair,slot)=>planned.filter(x=>x.sl.some(ds=>{const [d,sl]=ds.split('|');return sl===slot&&sagoClassKey(d,sl)===pair+'|'+slot;})).length;
-  const lvSel=(pair,slot)=>{const key=pair+'|'+slot;const cur=((D.nyPlan||{})['sl_'+key]||{});const lv=cur.del?'':(cur.level||'');const c=lv?levelColor(lv):null;
-    return `<select class="fsel" style="width:auto;padding:3px 5px;font-size:12px;${c?`background:${c.bg};color:${c.fg};font-weight:700;`:''}" onchange="sagoSetClassLevel('${key}',this.value)"><option value="">반 없음</option>${LEVELS.map(l=>`<option ${l===lv?'selected':''}>${l}</option>`).join('')}</select>`;};
+  const tSel=(day)=>{const cur=sagoV2Teacher(day);return `<select class="fsel" style="width:auto;padding:3px 5px;font-size:12px;" onchange="sagoV2SetTeacher('${day}',this.value)">${TEACHERS_SAGO.map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}</select>`;};
   return `<div style="border:1px solid #C4B5FD;border-radius:var(--r);padding:12px;margin:6px 0 10px;background:#FAF5FF;">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <div style="font-size:13.5px;font-weight:800;color:#5B21B6;flex:1;">🧩 사고력 개편 — ${esc(date.slice(5).replace('-','/'))}부터 요일마다 선생님 한 분 · 시간마다 반 하나</div>
+      <div style="font-size:13.5px;font-weight:800;color:#5B21B6;flex:1;">🧩 사고력 개편 — ${esc(date.slice(5).replace('-','/'))}부터 요일마다 선생님 한 분 · 요일·시간마다 반 하나</div>
       <button class="btn btn-sec" style="padding:4px 9px;font-size:11px;" onclick="sagoV2Off()">개편 예약 끄기</button></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;font-size:12.5px;align-items:center;">
-      <span>월·수 담당 ${tSel('월수')}</span><span>화·목 담당 ${tSel('화목')}</span></div>
+      ${SAGO_DAYS.map(d=>`<span>${d} 담당 ${tSel(d)}</span>`).join('')}</div>
     ${rSagoClassBoard()}</div>`;
 }
-// v126: 반 편성표 — 반(월·수 / 화·목 × 시간)마다 레벨을 고르고 아이 이름을 입력하면 그 반으로 배정된다.
+// v127: 반 편성표 — 반(요일 × 시간)마다 레벨을 고르고 아이 이름을 입력하면 그 반으로 배정된다.
 function nySagoKids(){return (D.S||[]).filter(s=>s&&(s.group||'저학년')==='사고력'&&s.status!=='퇴원'&&!String(s.id).startsWith('__'));}
-function nyPairDays(pair){return pair==='월수'?['월','수']:['화','목'];}
-function nyClassMembers(pair,slot){const days=nyPairDays(pair);return nySagoKids().filter(s=>nyPlannedSlots(s.id).some(ds=>{const [d,sl]=ds.split('|');return sl===slot&&days.includes(d);}));}
+function nyClassMembers(day,slot){return nySagoKids().filter(s=>nyPlannedSlots(s.id).includes(day+'|'+slot));}
 function nyFindSago(name){
   name=String(name||'').trim();if(!name)return null;
   const ks=nySagoKids();
@@ -4512,25 +4511,27 @@ function nyFindSago(name){
   return m.length===1?m[0]:(m.length>1?'many':null);
 }
 let NY_FOCUS=null;
-function nyClassAdd(pair,slot,text){
+function nyClassAdd(day,slot,text){
   const names=String(text||'').split(/[,\s·\/]+/).filter(Boolean);
   if(!names.length)return;
-  const days=nyPairDays(pair);const ok=[],bad=[],moved=[];
+  const ok=[],bad=[],moved=[];
   names.forEach(n=>{
     const s=nyFindSago(n);
     if(!s||s==='many'){bad.push(n+(s==='many'?'(여러 명)':''));return;}
-    const before=nyPlannedSlots(s.id).filter(ds=>SAGO_DAYS.includes(ds.split('|')[0]));
-    const nl=days.map(d=>d+'|'+slot);
-    if(before.length&&before.some(ds=>!nl.includes(ds)))moved.push(dispStuName(s.id));
+    const before=nyPlannedSlots(s.id);
+    // 같은 요일 다른 시간에 있던 건 옮기고, 다른 요일 반은 그대로 둔다(주 2회·화수 등)
+    const sameDayOther=before.filter(ds=>ds.split('|')[0]===day&&ds!==day+'|'+slot);
+    if(sameDayOther.length)moved.push(dispStuName(s.id));
+    const nl=before.filter(ds=>ds.split('|')[0]!==day).concat([day+'|'+slot]);
+    nl.sort((a,b)=>SAGO_DAYS.indexOf(a.split('|')[0])-SAGO_DAYS.indexOf(b.split('|')[0]));
     nyPutRaw(s.id,{slots:nl});ok.push(dispStuName(s.id));
   });
-  NY_FOCUS='nyin-'+pair+'-'+slot;
+  NY_FOCUS='nyin-'+day+'-'+slot;
   clearSCForDateCache();SD();renderAll();
-  toast(`${pair==='월수'?'월·수':'화·목'} ${slotLabelForPeriod('aug',slot)}: ${ok.length}명 배정${moved.length?` (다른 반에서 옮김: ${moved.join(', ')})`:''}${bad.length?` · 못 찾음: ${bad.join(', ')}`:''}`);
+  toast(`${day} ${slotLabelForPeriod('aug',slot)}: ${ok.length}명 배정${moved.length?` (같은 요일 다른 시간에서 옮김: ${moved.join(', ')})`:''}${bad.length?` · 못 찾음: ${bad.join(', ')}`:''}`);
 }
-function nyClassRemove(sid,pair,slot){
-  const days=nyPairDays(pair);
-  const l=nyPlannedSlots(sid).filter(ds=>{const [d,sl]=ds.split('|');return !(sl===slot&&days.includes(d));});
+function nyClassRemove(sid,day,slot){
+  const l=nyPlannedSlots(sid).filter(ds=>ds!==day+'|'+slot);
   nyPut(sid,{slots:l.length?l:'none'});
 }
 function nyStartFresh(){
@@ -4540,40 +4541,39 @@ function nyStartFresh(){
   clearSCForDateCache();SD();renderAll();toast('반 편성을 비웠어요 — 각 반에 이름을 입력하세요');
 }
 function rSagoClassBoard(){
-  const pairs=['월수','화목'];
   const kids=nySagoKids();
   const unassigned=kids.filter(s=>!nyPlannedSlots(s.id).some(ds=>SAGO_DAYS.includes(ds.split('|')[0])));
   const planned=kids.filter(s=>nyGet(s.id)&&nyGet(s.id).slots!==undefined).length;
-  const multi=kids.filter(s=>{const c=new Set(nyPlannedSlots(s.id).filter(ds=>SAGO_DAYS.includes(ds.split('|')[0])).map(ds=>sagoClassKey(...ds.split('|'))));return c.size>1;});
-  const cell=(pair,sl)=>{
-    const key=pair+'|'+sl.id;const cur=((D.nyPlan||{})['sl_'+key]||{});const lv=cur.del?'':(cur.level||'');const c=lv?levelColor(lv):null;
-    const mem=nyClassMembers(pair,sl.id);
-    const days=nyPairDays(pair);
-    return `<td style="padding:6px;border:1px solid #DDD6FE;vertical-align:top;background:${c?c.bg:'#fff'};min-width:230px;">
-      <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-        <select class="fsel" style="width:auto;padding:3px 5px;font-size:12px;${c?`color:${c.fg};font-weight:700;`:''}" onchange="sagoSetClassLevel('${key}',this.value)"><option value="">반 레벨</option>${LEVELS.map(l=>`<option ${l===lv?'selected':''}>${l}</option>`).join('')}</select>
+  const mixed=kids.filter(s=>nyAutoLevelFromSlots(nyPlannedSlots(s.id)).mixed&&!(nyGet(s.id)||{}).level);
+  const perWeek={};kids.forEach(s=>{const n=nyPlannedSlots(s.id).filter(ds=>SAGO_DAYS.includes(ds.split('|')[0])).length;if(n)perWeek[n]=(perWeek[n]||0)+1;});
+  const cell=(day,sl)=>{
+    const key=day+'|'+sl.id;const lv=sagoClassLevel(day,sl.id);const c=lv?levelColor(lv):null;
+    const mem=nyClassMembers(day,sl.id);
+    return `<td style="padding:5px;border:1px solid #DDD6FE;vertical-align:top;background:${c?c.bg:'#fff'};min-width:165px;">
+      <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px;">
+        <select class="fsel" style="width:auto;padding:2px 4px;font-size:11.5px;${c?`color:${c.fg};font-weight:700;`:''}" onchange="sagoSetClassLevel('${key}',this.value)"><option value="">반 레벨</option>${LEVELS.map(l=>`<option ${l===lv?'selected':''}>${l}</option>`).join('')}</select>
         <span style="font-size:11px;font-weight:700;color:${mem.length?'#5B21B6':'var(--muted)'};">${mem.length}명</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px;">${mem.map(s=>{const sl2=nyPlannedSlots(s.id);const only=days.filter(d=>sl2.includes(d+'|'+sl.id));
-        return `<span style="font-size:11.5px;background:rgba(255,255,255,.85);border:1px solid #C4B5FD;border-radius:10px;padding:1px 4px 1px 7px;white-space:nowrap;">${esc(dispStuName(s.id))}${only.length===1?`<span style="font-size:9.5px;color:#B45309;"> ${only[0]}만</span>`:''}<a href="javascript:void(0)" title="이 반에서 빼기" onclick="nyClassRemove(${escAttr(JSON.stringify(s.id))},'${pair}','${sl.id}')" style="color:#9CA3AF;text-decoration:none;margin-left:3px;">✕</a></span>`;}).join('')}</div>
-      <input id="nyin-${pair}-${sl.id}" list="ny-sago-names" placeholder="+ 이름 입력 후 Enter" style="width:100%;box-sizing:border-box;padding:4px 6px;border:1px dashed #A78BFA;border-radius:6px;font-size:12px;background:rgba(255,255,255,.9);"
-        onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();nyClassAdd('${pair}','${sl.id}',this.value);}" onchange="if(this.value&&nyFindSago(this.value)&&nyFindSago(this.value)!=='many'){nyClassAdd('${pair}','${sl.id}',this.value);}">
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px;">${mem.map(s=>`<span style="font-size:11.5px;background:rgba(255,255,255,.85);border:1px solid #C4B5FD;border-radius:10px;padding:1px 4px 1px 7px;white-space:nowrap;">${esc(dispStuName(s.id))}<a href="javascript:void(0)" title="이 반에서 빼기" onclick="nyClassRemove(${escAttr(JSON.stringify(s.id))},'${day}','${sl.id}')" style="color:#9CA3AF;text-decoration:none;margin-left:3px;">✕</a></span>`).join('')}</div>
+      <input id="nyin-${day}-${sl.id}" list="ny-sago-names" placeholder="+ 이름 후 Enter" style="width:100%;box-sizing:border-box;padding:4px 5px;border:1px dashed #A78BFA;border-radius:6px;font-size:11.5px;background:rgba(255,255,255,.9);"
+        onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();nyClassAdd('${day}','${sl.id}',this.value);}" onchange="if(this.value&&nyFindSago(this.value)&&nyFindSago(this.value)!=='many'){nyClassAdd('${day}','${sl.id}',this.value);}">
     </td>`;
   };
   if(NY_FOCUS){const f=NY_FOCUS;NY_FOCUS=null;setTimeout(()=>{const e=document.getElementById(f);if(e){e.focus();}},60);}
   return `<div style="font-size:12px;color:#6D28D9;line-height:1.6;margin:6px 0;">
-      <b>반 편성표</b> — 반마다 레벨을 고르고, 아이 이름을 입력하고 Enter를 누르면 그 반(두 요일 모두)으로 들어가요. 여러 명은 띄어쓰기나 쉼표로 한 번에 넣어도 돼요.
-      다른 반에 있던 아이는 자동으로 옮겨져요. 한 요일만 오는 아이는 아래 아이별 "바꾸기"에서 고치세요.</div>
+      <b>반 편성표</b> — 요일·시간마다 반이 하나예요. 반 레벨을 고르고, 아이 이름을 입력하고 Enter를 누르면 그 요일 반에 들어가요.
+      주 2회 오는 아이는 오는 요일 칸마다 한 번씩 넣어 주세요(예: 화·수). 여러 명은 띄어쓰기나 쉼표로 한 번에 넣어도 돼요.
+      같은 요일 다른 시간에 있던 아이는 자동으로 옮겨져요.</div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
       <button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="nyStartFresh()">🧹 전체 새로 편성 (모두 비우고 시작)</button>
-      <span style="font-size:11.5px;color:var(--muted);">새 시간표가 정해진 아이 ${planned}/${kids.length}명</span></div>
+      <span style="font-size:11.5px;color:var(--muted);">새 시간표가 정해진 아이 ${planned}/${kids.length}명${Object.keys(perWeek).length?' · '+Object.keys(perWeek).sort().map(n=>`주 ${n}회 ${perWeek[n]}명`).join(' · '):''}</span></div>
     ${unassigned.length?`<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:var(--rs);padding:7px 9px;margin-bottom:8px;font-size:12px;">
       <b style="color:#B91C1C;">⚠ 아직 반이 없는 아이 ${unassigned.length}명</b> <span style="color:#991B1B;font-size:11px;">— 이대로 적용되면 사고력 시간표가 비어요. 그만두는 아이면 학생관리에서 퇴원 처리해 주세요.</span>
       <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;">${unassigned.map(s=>`<span style="background:#fff;border:1px solid #FCA5A5;border-radius:10px;padding:1px 7px;font-size:11.5px;">${esc(dispStuName(s.id))}${s.level?` <span style="font-size:9.5px;color:var(--muted);">${esc(s.level)}</span>`:''}</span>`).join('')}</div></div>`:`<div style="font-size:12px;color:#047857;margin-bottom:8px;">✅ 모든 사고력 아이가 반에 들어갔어요</div>`}
-    ${multi.length?`<div style="font-size:11.5px;color:#B45309;margin-bottom:6px;">ℹ 두 반 이상에 들어간 아이: ${multi.map(s=>esc(dispStuName(s.id))).join(', ')}</div>`:''}
+    ${mixed.length?`<div style="font-size:11.5px;color:#B45309;margin-bottom:6px;">ℹ 요일마다 반 레벨이 다른 아이(많이 듣는 반 레벨로 정해져요 — 아니면 아래 '레벨 직접 지정'): ${mixed.map(s=>esc(dispStuName(s.id))).join(', ')}</div>`:''}
     <datalist id="ny-sago-names">${kids.map(s=>`<option value="${escAttr(dispStuName(s.id))}">`).join('')}</datalist>
     <div style="overflow-x:auto;"><table style="border-collapse:collapse;font-size:12px;">
-      <tr><th style="padding:4px 8px;"></th>${pairs.map(p=>`<th style="padding:4px 8px;">${p==='월수'?'월·수':'화·목'} <span style="font-weight:400;font-size:10.5px;color:var(--muted);">${esc(sagoV2Teacher(p==='월수'?'월':'화'))}</span></th>`).join('')}</tr>
-      ${SLOTS_AUG.map(sl=>`<tr><td style="padding:3px 8px;color:var(--muted);white-space:nowrap;vertical-align:top;padding-top:10px;">${esc(sl.label)}</td>${pairs.map(p=>cell(p,sl)).join('')}</tr>`).join('')}
+      <tr><th style="padding:4px 6px;"></th>${SAGO_DAYS.map(d=>`<th style="padding:4px 6px;">${d} <span style="font-weight:400;font-size:10.5px;color:var(--muted);">${esc(sagoV2Teacher(d))}</span></th>`).join('')}</tr>
+      ${SLOTS_AUG.map(sl=>`<tr><td style="padding:3px 6px;color:var(--muted);white-space:nowrap;vertical-align:top;padding-top:9px;font-size:11px;">${esc(sl.label)}</td>${SAGO_DAYS.map(d=>cell(d,sl)).join('')}</tr>`).join('')}
     </table></div>`;
 }
 function rNyPlanSection(){
