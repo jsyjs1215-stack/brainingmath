@@ -907,6 +907,13 @@ button,input,textarea,select{font-family:inherit;}
   </div>
 </div></div>
 
+<!-- GRADE PROMOTE MODAL (v123) -->
+<div class="overlay" id="gp">
+<div class="modal">
+  <div class="mhdr"><div class="mtitle" id="gp-title">🎓 새 학년 올리기</div><button class="mclose" onclick="closeM('gp')"><i class="ti ti-x"></i></button></div>
+  <div id="gp-body"></div>
+</div></div>
+
 <!-- REGISTER MODAL -->
 <div class="overlay" id="rm">
 <div class="modal">
@@ -1336,7 +1343,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-16-his-prog-v122'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-17-ny-plan-v124'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -1467,6 +1474,11 @@ const DOF={월:0,화:1,수:2,목:3,금:4,토:5};
 const SAT_SLOTS=[{id:'SAT1',label:'9:00~10:00'},{id:'SAT2',label:'10:00~11:00'},{id:'SAT3',label:'11:00~12:00'},{id:'SAT4',label:'12:00~13:00'}];
 const SAT_TEACHER='원장T';
 const GL={'07':'7세','1':'초1','2':'초2','3':'초3','4':'초4','5':'초5','6':'초6','m1':'중1','m2':'중2','m3':'중3','h1':'고1','h2':'고2','h3':'고3'};
+// v123: 새해 학년 올리기. 학생마다 "몇 년도 기준 학년인지(gradeYear)"를 기억한다. 값이 없는 예전 학생은 2026년 기준으로 본다.
+const GRADE_NEXT={'07':'1','1':'2','2':'3','3':'4','4':'5','5':'6','6':'m1','m1':'m2','m2':'m3','m3':'h1','h1':'h2','h2':'h3'};
+const GRADE_BASE_YEAR=2026;
+function gradeYearOf(s){return (+(s&&s.gradeYear))||GRADE_BASE_YEAR;}
+function stampGradeYear(o){if(o){o.gradeYear=new Date().getFullYear();o._gradeUpdatedAt=Date.now();}return o;}
 function groupLabel(g){return g==='고학년'?'고학년·중등·고등':g==='사고력'?'사고력':'저학년';}
 
 // ═══ 사고력 그룹 전용 상수 ═══════════════════════════
@@ -1826,7 +1838,8 @@ function LD(){
     bookPrices:JSON.parse(localStorage.getItem('br5_book_prices')||'{}'),
     bookBillOv:JSON.parse(localStorage.getItem('br5_book_bill_ov')||'{}'),
     meAnalysis:JSON.parse(localStorage.getItem('br5_me_analysis')||'{}'),
-  };}catch(e){return{S:DS,SC:DSCH,R:{},C:DCON,notices:[],makeups:[],closureDays:[],dayDefs:{},acadSessions:null,SCH:[],parentConsult:[],tomaScores:[],meScores:[],tomaDist:{},pendingMoves:[],scMeta:{},dismissedMakeups:[],tombstones:{},recentRemovals:[],bookLevelConfig:null,highClassNames:{},scoreTemplates:[],meRanges:{},bookPrices:{},bookBillOv:{},meAnalysis:{}};}
+    nyPlan:JSON.parse(localStorage.getItem('br5_nyplan')||'{}'),
+  };}catch(e){return{S:DS,SC:DSCH,R:{},C:DCON,notices:[],makeups:[],closureDays:[],dayDefs:{},acadSessions:null,SCH:[],parentConsult:[],tomaScores:[],meScores:[],tomaDist:{},pendingMoves:[],scMeta:{},dismissedMakeups:[],tombstones:{},recentRemovals:[],bookLevelConfig:null,highClassNames:{},scoreTemplates:[],meRanges:{},bookPrices:{},bookBillOv:{},meAnalysis:{},nyPlan:{}};}
 }
 let D=LD();
 
@@ -2612,6 +2625,12 @@ function _getSCForDateRaw(date){
   }
   // 아직 실제로 적용되지 않은 "예약된 시간이동" 중, 조회하는 날짜가 적용 시작일 이후라면
   // 미리보기 목적으로 가상 반영 (실제 D.SC/D.SCH는 건드리지 않음 — applyDuePendingMoves가 실제 적용을 담당)
+  // v124: 새해 시간표 예약(nyPlan) — 아직 적용 전이고 조회 날짜가 적용일 이후면 미리 반영해서 보여준다
+  const nyM=nyMeta();
+  if(nyM&&nyM.date&&!nyM.appliedAt&&date>=nyM.date&&nySlotEntries().length){
+    base=JSON.parse(JSON.stringify(base));
+    nyApplySlotsTo(base);
+  }
   const pending=(D.pendingMoves||[]).filter(pm=>!pm.applied&&pm.effectiveDate<=date);
   if(!pending.length)return base;
   const clone=JSON.parse(JSON.stringify(base));
@@ -2639,7 +2658,8 @@ function saveSchSnapshot(){
 // 그 적용일 기준으로 스냅샷을 남긴다 (관리자가 그날 앱을 열지 않았어도 날짜가 정확히 유지되도록,
 // "오늘" 날짜가 아니라 원래 예정했던 effectiveDate로 스냅샷을 저장함).
 function applyDuePendingMoves(){
-  if(!D.pendingMoves||!D.pendingMoves.length)return false;
+  const nyDone=applyNyPlanIfDue();
+  if(!D.pendingMoves||!D.pendingMoves.length)return nyDone;
   const today=tdk();
   let changed=false;
   D.pendingMoves.forEach(pm=>{
@@ -2658,7 +2678,7 @@ function applyDuePendingMoves(){
     pm.applied=true;
     changed=true;
   });
-  return changed;
+  return changed||nyDone;
 }
 function cancelScheduledMove(id){
   if(!confirm('이 시간 이동 예약을 취소할까요?'))return;
@@ -4272,6 +4292,284 @@ function switchIbitsToGaenyum(){
   });
   SD();renderAll();toast(`📘 개념+유형으로 바꿨어요 (학생 ${list.length}명 · 수업 기록 ${recs.length}건)`);
 }
+
+
+// ═══ v124: 새해 시간표·레벨 예약 ═══════════════════
+// 12월에 저학년 아이들의 새 요일·시간과 사고력 아이들의 새 레벨을 미리 정해 두면, 적용일(1월 첫 수업일)에 자동으로 바뀐다.
+// 저장 위치: D.nyPlan = { meta:{date,appliedAt,_u}, <학생키>:{sid,slots:['월|G1',…]?,level?,del?,_u} }
+// · 적용일 전까지는 지금 시간표가 그대로 쓰이고, 지난 기록·시간표 이력(D.SCH)은 전혀 건드리지 않는다.
+// · 적용일 이후 날짜를 미리 보면(전체시간표에서 1월 주로 이동) 예약된 새 시간표가 보인다.
+// · 적용할 때 바로 전날 기준 시간표를 이력에 한 번 더 남겨, 12월 시간표가 그대로 보존된다.
+const NY_DEFAULT_DATE='2027-01-04';
+let NY_OPEN=null;
+function nyKey(sid){return 's'+[...String(sid)].map(c=>c.codePointAt(0).toString(36)).join('_');}
+function nyMeta(){const m=(D.nyPlan||{}).meta;return m&&!m.del?m:null;}
+function nyEntries(){return Object.entries(D.nyPlan||{}).filter(([k,v])=>k!=='meta'&&v&&!v.del&&v.sid);}
+function nySlotEntries(){return nyEntries().map(([k,v])=>v).filter(v=>Array.isArray(v.slots)||v.slots==='none');}
+function nyLevelEntries(){return nyEntries().map(([k,v])=>v).filter(v=>v.level);}
+function nyGet(sid){const v=(D.nyPlan||{})[nyKey(sid)];return v&&!v.del?v:null;}
+function nyPut(sid,patch){
+  if(!D.nyPlan)D.nyPlan={};
+  const cur=nyGet(sid)||{sid};
+  const nv=Object.assign({},cur,patch,{sid,_u:Date.now(),by:getTeacherName()||''});
+  delete nv.del;
+  if(nv.slots===undefined&&!nv.level){D.nyPlan[nyKey(sid)]={sid,del:true,_u:Date.now()};}
+  else D.nyPlan[nyKey(sid)]=nv;
+  if(!nyMeta())D.nyPlan.meta={date:NY_DEFAULT_DATE,appliedAt:0,_u:Date.now()};
+  clearSCForDateCache();SD();renderAll();
+}
+function nySlotsList(v){return v.slots==='none'?[]:(v.slots||[]);}
+// 시간표(sc)에 예약된 새 배정을 반영 — 예약된 학생만 평일 칸에서 모두 빼고 새 칸에 넣는다. 다른 학생은 그대로.
+function nyApplySlotsTo(sc){
+  nySlotEntries().forEach(v=>{
+    const sid=v.sid;
+    DAYS.forEach(d=>{ if(!sc[d])return; allSlotDefs().forEach(sl=>{ const a=sc[d][sl.id]; if(Array.isArray(a)&&a.includes(sid))sc[d][sl.id]=a.filter(x=>x!==sid); }); });
+    nySlotsList(v).forEach(ds=>{ const [d,sl]=ds.split('|'); if(!sc[d])sc[d]={}; if(!Array.isArray(sc[d][sl]))sc[d][sl]=[]; if(!sc[d][sl].includes(sid))sc[d][sl].push(sid); });
+  });
+}
+function nyPrevDay(ds){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()-1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function applyNyPlanIfDue(){
+  const m=nyMeta();
+  if(!m||!m.date||m.appliedAt||tdk()<m.date)return false;
+  const slotEs=nySlotEntries(), lvEs=nyLevelEntries();
+  if(!slotEs.length&&!lvEs.length)return false;
+  const now=Date.now();
+  // 1) 적용 전날 기준 시간표를 이력에 남긴다(12월 시간표 보존)
+  if(!D.SCH)D.SCH=[];
+  const prev=nyPrevDay(m.date);
+  if(!D.SCH.some(s=>s.from===prev))D.SCH.push({from:prev,sc:JSON.parse(JSON.stringify(D.SC))});
+  // 2) 새 시간표 반영
+  const actSlot=slotEs.filter(v=>{const s=gS(v.sid);return s&&s.status!=='퇴원';});
+  nyApplySlotsTo(D.SC);
+  actSlot.forEach(v=>touchSC(v.sid));
+  // 3) 새 레벨 반영 (사고력 아이 이름이 바뀌었을 수 있어 이름으로 한 번 더 찾는다)
+  let lvN=0;
+  lvEs.forEach(v=>{
+    let s=gS(v.sid);
+    if(!s)s=(D.S||[]).find(x=>x&&(x.group||'저학년')==='사고력'&&dispStuName(x.id)===dispStuName(v.sid)&&x.status!=='퇴원');
+    if(!s||s.status==='퇴원')return;
+    if(s.level!==v.level){s._levelPrev=s.level||'';s.level=v.level;s._updatedAt=now;lvN++;}
+  });
+  // 4) 적용일 기준 시간표 이력
+  const ei=D.SCH.findIndex(s=>s.from===m.date);
+  const snap={from:m.date,sc:JSON.parse(JSON.stringify(D.SC))};
+  if(ei>=0)D.SCH[ei]=snap;else D.SCH.push(snap);
+  D.SCH.sort((a,b)=>a.from.localeCompare(b.from));
+  D.nyPlan.meta=Object.assign({},m,{appliedAt:now,appliedSlots:actSlot.length,appliedLevels:lvN,_u:now});
+  clearSCForDateCache();
+  setTimeout(()=>{try{toast(`🗓 새해 시간표(${actSlot.length}명)·사고력 레벨(${lvN}명)이 적용됐어요`);}catch(e){}},800);
+  return true;
+}
+function nyCurSlots(sid){
+  const out=[];
+  DAYS.forEach(d=>regSlots().forEach(sl=>{ if((D.SC[d]?.[sl.id]||[]).includes(sid))out.push(d+'|'+sl.id); }));
+  return out;
+}
+function nySlotsText(list){
+  if(!list.length)return '<span style="color:#B91C1C;">평일 수업 없음</span>';
+  return list.map(ds=>{const [d,sl]=ds.split('|');return `${d} ${esc(slotLabelForPeriod('aug',sl))}`;}).join(' · ');
+}
+function nySetDate(v){
+  if(!v)return;
+  if(!D.nyPlan)D.nyPlan={};
+  const m=nyMeta()||{appliedAt:0};
+  D.nyPlan.meta=Object.assign({},m,{date:v,_u:Date.now()});
+  clearSCForDateCache();SD();renderAll();toast(`적용일을 ${v}로 정했어요`);
+}
+function nyToggleCell(sid,ds,on){
+  const v=nyGet(sid);
+  let list=v&&v.slots!==undefined?nySlotsList(v).slice():nyCurSlots(sid);
+  list=list.filter(x=>x!==ds); if(on)list.push(ds);
+  list.sort((a,b)=>DAYS.indexOf(a.split('|')[0])-DAYS.indexOf(b.split('|')[0])||a.localeCompare(b));
+  nyPut(sid,{slots:list.length?list:'none'});
+}
+function nyResetSlots(sid){const v=nyGet(sid)||{};const nv=Object.assign({},v);delete nv.slots;nyPut(sid,{slots:undefined,level:nv.level});}
+function nySetLevel(sid,lv){const v=nyGet(sid)||{};nyPut(sid,{level:lv||undefined,slots:v.slots});}
+function nyCancelAll(){
+  if(!confirm('예약해 둔 새 시간표·레벨을 모두 지울까요?\n(지금 시간표와 기록은 전혀 바뀌지 않아요)'))return;
+  const now=Date.now();
+  nyEntries().forEach(([k,v])=>{D.nyPlan[k]={sid:v.sid,del:true,_u:now};});
+  D.nyPlan.meta={date:(nyMeta()||{}).date||NY_DEFAULT_DATE,appliedAt:0,_u:now};
+  clearSCForDateCache();SD();renderAll();toast('예약을 모두 지웠어요');
+}
+function nyApplyNow(){
+  const m=nyMeta();if(!m)return;
+  if(!confirm(`적용일(${m.date})을 오늘(${tdk()})로 바꿔서 지금 바로 적용할까요?`))return;
+  D.nyPlan.meta=Object.assign({},m,{date:tdk(),_u:Date.now()});
+  if(applyNyPlanIfDue()){SD();renderAll();}
+}
+function rNyPlanSection(){
+  const m=nyMeta();
+  const date=(m&&m.date)||NY_DEFAULT_DATE;
+  const applied=m&&m.appliedAt;
+  const lo=(D.S||[]).filter(s=>s&&(s.group||'저학년')==='저학년'&&s.status!=='퇴원'&&!String(s.id).startsWith('__')).sort((a,b)=>['07','1','2','3','4','5','6'].indexOf(a.grade)-['07','1','2','3','4','5','6'].indexOf(b.grade)||a.id.localeCompare(b.id,'ko'));
+  const sg=(D.S||[]).filter(s=>s&&(s.group||'저학년')==='사고력'&&s.status!=='퇴원'&&!String(s.id).startsWith('__')).sort((a,b)=>LEVELS.indexOf(a.level)-LEVELS.indexOf(b.level)||a.id.localeCompare(b.id,'ko'));
+  const nSlot=nySlotEntries().length, nLv=nyLevelEntries().length;
+  let out=`<div class="card" style="padding:14px;margin-bottom:12px;background:linear-gradient(135deg,#F0FDF4,#ECFEFF);border:1px solid #A7F3D0;">
+    <div style="font-size:15px;font-weight:800;color:#065F46;">🗓 새해 시간표·레벨 예약</div>
+    <div style="font-size:12px;color:#047857;line-height:1.65;margin-top:4px;">
+      저학년 아이들의 <b>새 요일·시간</b>과 사고력 아이들의 <b>새 레벨</b>을 미리 정해 두면 <b>적용일에 자동으로</b> 바뀌어요.<br>
+      적용일 전까지는 지금 시간표 그대로이고, 지난 수업 기록·시간표 이력은 그대로 남아요.<br>
+      전체시간표에서 적용일 이후 주로 넘기면 새 시간표를 미리 볼 수 있어요.</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+      <span style="font-size:13px;font-weight:700;">적용일</span>
+      <input type="date" class="fi" style="width:auto;padding:6px 8px;" value="${esc(date)}" ${applied?'disabled':''} onchange="nySetDate(this.value)">
+      <span style="font-size:12px;color:#065F46;">${applied?`✅ ${esc(new Date(m.appliedAt).toLocaleDateString('ko-KR'))} 적용 완료 (시간표 ${m.appliedSlots||0}명 · 레벨 ${m.appliedLevels||0}명)`:`예약: 시간표 ${nSlot}명 · 레벨 ${nLv}명`}</span>
+      <span style="margin-left:auto;display:flex;gap:6px;">
+        ${applied?'':`<button class="btn btn-sec" style="padding:6px 10px;font-size:11.5px;" onclick="setTab('sch')">전체시간표 보기</button>`}
+        ${(nSlot||nLv)&&!applied?`<button class="btn btn-sec" style="padding:6px 10px;font-size:11.5px;color:#B91C1C;" onclick="nyCancelAll()">예약 모두 지우기</button>`:''}
+        ${applied?`<button class="btn btn-sec" style="padding:6px 10px;font-size:11.5px;" onclick="nyCancelAll()">새로 예약하기</button>`:''}
+      </span>
+    </div></div>`;
+  if(applied){
+    out+=`<div class="empty" style="padding:18px;">예약한 새 시간표·레벨이 적용됐어요. 다음에 또 바꿀 때 "새로 예약하기"를 누르세요.</div>`;
+    return out;
+  }
+  // 저학년 시간표
+  const slots=SLOTS_AUG;
+  out+=`<div style="font-size:14px;font-weight:800;margin:6px 0 4px;">📚 저학년 새 시간표 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">— 바뀌는 아이만 "바꾸기"를 눌러 새 칸을 체크하세요. 안 바꾼 아이는 지금 그대로예요.</span></div>`;
+  out+=lo.map(s=>{
+    const v=nyGet(s.id);const has=v&&v.slots!==undefined;
+    const cur=nyCurSlots(s.id);
+    const nxt=has?nySlotsList(v):cur;
+    const open=NY_OPEN===s.id;
+    let grid='';
+    if(open){
+      grid=`<div style="overflow-x:auto;margin-top:8px;"><table style="border-collapse:collapse;font-size:11px;min-width:420px;"><tr><th></th>${DAYS.map(d=>`<th style="padding:3px 6px;">${d}</th>`).join('')}</tr>
+        ${slots.map(sl=>`<tr><td style="padding:2px 6px;color:var(--muted);white-space:nowrap;">${esc(sl.label)}</td>${DAYS.map(d=>{const ds=d+'|'+sl.id;const on=nxt.includes(ds);const was=cur.includes(ds);
+          return `<td style="text-align:center;padding:2px;background:${on?'#DCFCE7':was?'#FEF3C7':''};"><input type="checkbox" ${on?'checked':''} style="width:17px;height:17px;" onchange="nyToggleCell(${escAttr(JSON.stringify(s.id))},'${ds}',this.checked)"></td>`;}).join('')}</tr>`).join('')}
+      </table><div style="font-size:10.5px;color:var(--muted);margin-top:3px;">초록 = 1월부터 수업 · 노랑 = 지금은 수업하지만 1월부터 빠짐</div></div>`;
+    }
+    return `<div style="border:1px solid ${has?'#86EFAC':'var(--bdr)'};background:${has?'#F0FDF4':'#fff'};border-radius:var(--rs);padding:8px 10px;margin-bottom:6px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <b style="font-size:13px;">${esc(dispStuName(s.id))}</b><span style="font-size:10.5px;color:var(--muted);">${esc(GL[s.grade]||s.grade||'')}</span>
+        <span style="flex:1;min-width:200px;font-size:11.5px;">지금: ${nySlotsText(cur)}${has?`<br><b style="color:#047857;">→ ${esc(date.slice(5).replace('-','/'))}부터: </b>${nySlotsText(nxt)}`:''}</span>
+        <button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="NY_OPEN=NY_OPEN===${escAttr(JSON.stringify(s.id))}?null:${escAttr(JSON.stringify(s.id))};renderAll()">${open?'닫기':'바꾸기'}</button>
+        ${has?`<button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="nyResetSlots(${escAttr(JSON.stringify(s.id))})">그대로 두기</button>`:''}
+      </div>${grid}</div>`;
+  }).join('')||'<div class="empty">저학년 학생이 없어요</div>';
+  // 사고력 레벨
+  out+=`<div style="font-size:14px;font-weight:800;margin:16px 0 4px;">🧩 사고력 새 레벨 <span style="font-size:11.5px;font-weight:400;color:var(--muted);">— 바뀌는 아이만 새 레벨을 고르세요. "그대로"면 지금 레벨 유지.</span></div>`;
+  out+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;">`+sg.map(s=>{
+    const v=nyGet(s.id);const nl=v&&v.level;const c=levelColor(s.level);
+    return `<div style="display:flex;align-items:center;gap:6px;border:1px solid ${nl?'#86EFAC':'var(--bdr)'};background:${nl?'#F0FDF4':'#fff'};border-radius:var(--rs);padding:6px 8px;">
+      <b style="font-size:12.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(dispStuName(s.id))}</b>
+      <span style="font-size:10.5px;background:${c.bg};color:${c.fg};border-radius:8px;padding:1px 6px;">${esc(s.level||'레벨없음')}</span>→
+      <select class="fsel" style="width:auto;padding:4px 6px;font-size:12px;" onchange="nySetLevel(${escAttr(JSON.stringify(s.id))},this.value)">
+        <option value="">그대로</option>${LEVELS.map(l=>`<option value="${l}" ${nl===l?'selected':''}>${l}</option>`).join('')}</select></div>`;
+  }).join('')+`</div>`;
+  if(!sg.length)out+='<div class="empty">사고력 학생이 없어요</div>';
+  return out;
+}
+// ═══ v123: 새해 학년 올리기 ═══════════════════
+// 한 아이가 사고력+저학년처럼 여러 반 기록을 갖고 있어도 한 줄로 묶어 함께 올린다.
+// 올린 학생에게는 gradeYear(=올해)와 이전 학년(_gradePrev)을 남겨 두 번 올라가지 않고, 되돌리기도 할 수 있다.
+const GP_SCHOOL_CHANGE={'07':'초등학교 입학','6':'중학교 입학','m3':'고등학교 입학'};
+let GP_SEL=null, GP_WD=false;
+const GP_ORDER=['07','1','2','3','4','5','6','m1','m2','m3','h1','h2','h3'];
+function gpTargetYear(){return new Date().getFullYear();}
+function gpCandidates(withWd){
+  const y=gpTargetYear();
+  const byKid={};
+  (D.S||[]).forEach(s=>{
+    if(!s||!s.id||!s.grade||String(s.id).startsWith('__'))return;
+    if(s.status==='퇴원'&&!withWd)return;
+    if(gradeYearOf(s)>=y)return;
+    const k=dispStuName(s.id);
+    (byKid[k]=byKid[k]||[]).push(s);
+  });
+  return Object.entries(byKid).map(([name,recs])=>({name,recs,grade:recs[0].grade,wd:recs.every(r=>r.status==='퇴원')}))
+    .sort((a,b)=>GP_ORDER.indexOf(a.grade)-GP_ORDER.indexOf(b.grade)||a.name.localeCompare(b.name,'ko'));
+}
+function gpPromotedThisYear(){
+  const y=gpTargetYear();
+  return (D.S||[]).filter(s=>s&&s._gradePromotedAt&&+s.gradeYear===y&&s._gradePrev!=null);
+}
+function rGradePromoteBanner(){
+  const y=gpTargetYear();
+  const cand=gpCandidates(false);
+  if(cand.length){
+    return `<div style="background:linear-gradient(135deg,#EEF2FF,#F5F3FF);border:1px solid #C7D2FE;border-radius:var(--r);padding:11px 13px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:180px;"><div style="font-size:13.5px;font-weight:800;color:#3730A3;">🎓 ${y}년이 되었어요 — 학년을 한 칸씩 올릴까요?</div>
+      <div style="font-size:11.5px;color:#4338CA;margin-top:2px;">아직 작년 학년인 학생 ${cand.length}명 (사고력·저학년·고학년 전체)</div></div>
+      <button class="btn btn-pri" style="padding:8px 14px;font-size:12.5px;" onclick="openGradePromote()">학년 올리기</button></div>`;
+  }
+  const done=gpPromotedThisYear();
+  const recent=done.filter(s=>Date.now()-s._gradePromotedAt<45*864e5);
+  if(recent.length){
+    const kids=new Set(recent.map(s=>dispStuName(s.id))).size;
+    return `<div style="font-size:11.5px;color:var(--muted);background:#F8FAFC;border:1px solid var(--bdr);border-radius:var(--rs);padding:7px 10px;margin-bottom:9px;">✅ ${y}년 학년 올리기 완료 (${kids}명) · <a href="javascript:void(0)" onclick="openGradeUndo()" style="color:var(--pri2);">잘못 올렸으면 되돌리기</a></div>`;
+  }
+  return '';
+}
+function openGradePromote(){
+  GP_WD=false; GP_SEL=null; gpRender(); openM('gp');
+}
+function gpRender(){
+  const y=gpTargetYear();
+  const cand=gpCandidates(GP_WD);
+  if(!GP_SEL){GP_SEL={};cand.forEach(c=>{GP_SEL[c.name]=!c.wd;});}
+  cand.forEach(c=>{if(!(c.name in GP_SEL))GP_SEL[c.name]=!c.wd;});
+  const on=cand.filter(c=>GP_SEL[c.name]);
+  const rows=cand.map(c=>{
+    const g=c.grade, ng=GRADE_NEXT[g];
+    const grps=[...new Set(c.recs.map(r=>classLabelOf(r)))].join('·');
+    const sch=GP_SCHOOL_CHANGE[g];
+    const diff=c.recs.some(r=>r.grade!==g);
+    return `<label style="display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--bdr);cursor:pointer;">
+      <input type="checkbox" ${GP_SEL[c.name]?'checked':''} onchange="GP_SEL[${escAttr(JSON.stringify(c.name))}]=this.checked;gpRender()" style="width:17px;height:17px;">
+      <span style="flex:1;min-width:0;"><b style="font-size:13px;">${esc(c.name)}</b> <span style="font-size:10.5px;color:var(--muted);">${esc(grps)}${c.wd?' · 퇴원':''}</span>
+        ${sch?`<span style="font-size:10px;background:#FEF3C7;color:#92400E;border-radius:8px;padding:1px 6px;margin-left:3px;">🏫 ${sch} — 학교명 확인</span>`:''}
+        ${diff?`<span style="font-size:10px;background:#FEE2E2;color:#991B1B;border-radius:8px;padding:1px 6px;margin-left:3px;">반마다 학년이 달라요 — 각자 한 칸씩</span>`:''}</span>
+      <span style="font-size:12.5px;white-space:nowrap;">${esc(GL[g]||g)} → ${ng?`<b style="color:#3730A3;">${esc(GL[ng]||ng)}</b>`:'<span style="color:var(--muted);">그대로(고3)</span>'}</span></label>`;
+  }).join('');
+  document.getElementById('gp-title').textContent=`🎓 ${y}년 새 학년 올리기`;
+  document.getElementById('gp-body').innerHTML=`
+    <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:8px;">체크된 학생의 학년이 한 칸씩 올라갑니다 (7세→초1, 초6→중1, 중3→고1 …).<br>
+    ${y}년에 새로 등록했거나 이미 학년을 고친 학생은 목록에 나오지 않아요. 한 번 올린 학생은 다시 올라가지 않습니다.</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+      <button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="gpCandidates(GP_WD).forEach(c=>GP_SEL[c.name]=true);gpRender()">모두 선택</button>
+      <button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="gpCandidates(GP_WD).forEach(c=>GP_SEL[c.name]=false);gpRender()">모두 해제</button>
+      <label style="font-size:11.5px;color:var(--muted);margin-left:auto;cursor:pointer;"><input type="checkbox" ${GP_WD?'checked':''} onchange="GP_WD=this.checked;gpRender()"> 퇴원생도 보기</label>
+    </div>
+    <div style="max-height:52vh;overflow-y:auto;border:1px solid var(--bdr);border-radius:var(--rs);padding:0 8px;">${rows||'<div class="empty" style="padding:18px;">올릴 학생이 없어요</div>'}</div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn btn-sec" onclick="closeM('gp')">취소</button>
+      <button class="btn btn-pri" ${on.length?'':'disabled'} onclick="doGradePromote()">${on.length}명 학년 올리기</button>
+    </div>`;
+}
+function doGradePromote(){
+  const y=gpTargetYear();
+  const cand=gpCandidates(GP_WD).filter(c=>GP_SEL[c.name]);
+  if(!cand.length)return;
+  if(!confirm(`${cand.length}명의 학년을 한 칸씩 올릴까요?\n\n(잘못 올렸으면 학생관리 화면 위쪽의 "되돌리기"로 원래대로 돌릴 수 있어요)`))return;
+  const now=Date.now(); let n=0; const sch=[];
+  cand.forEach(c=>c.recs.forEach(s=>{
+    if(gradeYearOf(s)>=y)return;
+    const ng=GRADE_NEXT[s.grade]||s.grade;
+    s._gradePrev=s.grade; s._gradePrevYear=gradeYearOf(s);
+    s.grade=ng; s.gradeYear=y; s._gradePromotedAt=now; s._gradeUpdatedAt=now; s._updatedAt=now; n++;
+    if(GP_SCHOOL_CHANGE[s._gradePrev])sch.push(dispStuName(s.id));
+  }));
+  SD();closeM('gp');renderAll();
+  const schU=[...new Set(sch)];
+  toast(`🎓 ${cand.length}명 학년을 올렸어요`);
+  if(schU.length)setTimeout(()=>alert(`학교가 바뀌는 학생이 ${schU.length}명 있어요. 학생관리에서 학교명을 고쳐 주세요.\n\n${schU.join(', ')}`),300);
+}
+function openGradeUndo(){
+  const y=gpTargetYear();
+  const done=gpPromotedThisYear();
+  if(!done.length){toast('되돌릴 학생이 없어요');return;}
+  const kids=new Set(done.map(s=>dispStuName(s.id))).size;
+  if(!confirm(`${y}년에 올린 학년 ${kids}명을 모두 원래 학년으로 되돌릴까요?\n(그 뒤에 직접 학년을 고친 학생은 건드리지 않습니다)`))return;
+  const now=Date.now();
+  done.forEach(s=>{
+    s.grade=s._gradePrev; s.gradeYear=s._gradePrevYear||GRADE_BASE_YEAR;
+    delete s._gradePrev; delete s._gradePrevYear; delete s._gradePromotedAt;
+    s._gradeUpdatedAt=now; s._updatedAt=now;
+  });
+  SD();renderAll();toast(`↩ ${kids}명 학년을 되돌렸어요`);
+}
 // ═══ STUDENT MANAGER ══════════════════════
 function rMgr(){
   let list=curS();
@@ -4284,7 +4582,7 @@ function rMgr(){
   if(StuGrade!=='전체')list=list.filter(s=>s.grade===StuGrade);
   if(StuSearch)list=list.filter(s=>korSearch(s.id,StuSearch));
   const grades=['전체','07','1','2','3','4','5','6','m1','m2','m3','h1','h2','h3'];
-  let out=rClassTransferInbox()+rIbitsSwitchBox();
+  let out=rClassTransferInbox()+rIbitsSwitchBox()+rGradePromoteBanner();
   out+=`<div style="display:flex;gap:6px;margin-bottom:6px;">
     <button style="flex:1;padding:7px;border-radius:var(--rs);border:1px solid var(--bdr);background:${StuStatusFilter==='active'?'var(--pri)':'#fff'};color:${StuStatusFilter==='active'?'#fff':'var(--muted)'};font-size:12px;cursor:pointer;" onclick="window.StuStatusFilter='active';renderAll()">재원생 (${curS().filter(isActiveStu).length}명)</button>
     <button style="flex:1;padding:7px;border-radius:var(--rs);border:1px solid var(--bdr);background:${StuStatusFilter==='휴원'?'#F59E0B':'#fff'};color:${StuStatusFilter==='휴원'?'#fff':'var(--muted)'};font-size:12px;cursor:pointer;" onclick="window.StuStatusFilter='휴원';renderAll()">휴원생 (${curS().filter(s=>s.status==='휴원').length}명)</button>
@@ -4994,6 +5292,7 @@ function rAdmin(){
     {key:'hw',label:'숙제 기록 정리'},
     {key:'schhist',label:'시간표 이력 정리'},
     {key:'removal',label:'배정 복구·이동·중복'},
+    {key:'nyplan',label:'🗓 새해 시간표·레벨 예약'},
   ];
   const hwSmsPendingCnt=collectHwSmsNeeded().length;
   const invPendingCnt=collectPendingBookOrders().length;
@@ -5033,6 +5332,8 @@ function rAdmin(){
     out+=rHwSearchSection();
   } else if(ADMIN_TAB==='schhist'){
     out+=rSchHistSection();
+  } else if(ADMIN_TAB==='nyplan'){
+    out+=rNyPlanSection();
   }
   return out;
 }
@@ -10093,7 +10394,7 @@ function saveLoHiLinkedStu({name,grade,school,grp,memo,subjectsArr}){
   const prog=getProgDropdowns('rm');
   const linkId=mintLinkId();
   const now=Date.now();
-  const common={grade,school,memo,linkId,status:'active',impNotes:[],
+  const common={grade,school,memo,linkId,status:'active',impNotes:[],gradeYear:new Date().getFullYear(),_gradeUpdatedAt:Date.now(),
     progress:JSON.parse(JSON.stringify(prog||{series:'',level:'',unit:''})),
     _updatedAt:now,_linkUpdatedAt:now};
   // ⚠ saveStu와 동일한 이유 — 예전에 같은 이름을 완전삭제한 적이 있으면 삭제 기록(tombstone)이
@@ -10278,7 +10579,7 @@ function saveStu(){
     // 잠깐 보였다가 다음 클라우드 갱신 때 조용히 사라져버린다(동명이인 재등록·이름 재사용이 막힘).
     // 새로 등록하는 건 이 이름을 다시 쓰겠다는 명확한 의도이므로, 그 이름의 예전 삭제 기록은 지운다.
     if(D.tombstones?.students&&D.tombstones.students[name]!=null)delete D.tombstones.students[name];
-    const ns={id:name,grade,school,group:grp,teacher,className,level,memo,_updatedAt:Date.now()};
+    const ns=stampGradeYear({id:name,grade,school,group:grp,teacher,className,level,memo,_updatedAt:Date.now()});
     syncPrimarySubj(Object.assign(ns,{subjects:subjectsArr}));
     D.S.push(ns);
   }
@@ -10300,6 +10601,7 @@ function saveStu(){
       // "원래부터 비어있던 것"을 구분 못 했음). 그래서 unitTest/오답풀이 등과 동일하게, 이 두 필드가
       // 실제로 바뀔 때만 전용 타임스탬프를 찍어서 병합 시 "진짜 최신 값"을 정확히 판단하게 함.
       if(s.school!==school||s.memo!==memo)s._memoUpdatedAt=Date.now();
+      if(s.grade!==grade){stampGradeYear(s);delete s._gradePrev;}
       s.grade=grade;s.school=school;s.group=grp;s.teacher=teacher;s.className=className;s.level=level;s.memo=memo;s._updatedAt=Date.now();
       s.subjects=subjectsArr;
       syncPrimarySubj(s);
@@ -10346,7 +10648,7 @@ function applyRMLoHiLinkToExisting(primaryId,grp){
   const linkId=mintLinkId();
   const now=Date.now();
   s.linkId=linkId;s._linkUpdatedAt=now;
-  const secondaryStu={id:secondaryId,group:otherGrp,grade:s.grade,school:s.school,memo:s.memo,
+  const secondaryStu={id:secondaryId,group:otherGrp,grade:s.grade,gradeYear:gradeYearOf(s),_gradeUpdatedAt:s._gradeUpdatedAt||now,school:s.school,memo:s.memo,
     linkId,status:'active',impNotes:[],progress:{series:'',level:'',unit:''},
     teacher:'',className:'',level:'',subject:'',curriculum:'',_updatedAt:now,_linkUpdatedAt:now};
   D.S.push(secondaryStu);
@@ -10380,7 +10682,7 @@ function saveLinkedStu({name,grade,school,grp,memo,subjectsArr}){
   if(D.tombstones?.students){ delete D.tombstones.students[loId]; delete D.tombstones.students[sagoId]; }
   // 신원·연락 관련 정보는 두 레코드에 똑같이 복사하고, 교재·진도·레벨·담당처럼 반마다 다른
   // 학사 정보는 각 반에서 따로 지정한다(지금 입력한 교재/진도는 고른 "구분" 쪽에만 저장).
-  const common={grade,school,memo,group:'',linkId,status:'active',impNotes:[],
+  const common={grade,school,memo,group:'',linkId,status:'active',impNotes:[],gradeYear:new Date().getFullYear(),_gradeUpdatedAt:Date.now(),
     progress:JSON.parse(JSON.stringify(prog||{series:'',level:'',unit:''})),
     _updatedAt:now,_linkUpdatedAt:now};
   const sagoStu=Object.assign({},common,{id:sagoId,group:'사고력',level,teacher:sagoTeacher,className:''});
@@ -17932,6 +18234,14 @@ function startCloudListen() {
           merged.linkId = lkSrc.linkId || '';
           merged._linkUpdatedAt = Math.max(lLkTs, svLkTs);
         }
+        const lGrTs = l._gradeUpdatedAt || 0, svGrTs = sv._gradeUpdatedAt || 0;
+        if (lGrTs || svGrTs) {
+          const grSrc = svGrTs > lGrTs ? sv : l;
+          merged.grade = grSrc.grade; merged.gradeYear = grSrc.gradeYear; merged._gradePrev = grSrc._gradePrev; merged._gradePromotedAt = grSrc._gradePromotedAt;
+          if (merged._gradePrev === undefined) delete merged._gradePrev;
+          if (merged._gradePromotedAt === undefined) delete merged._gradePromotedAt;
+          merged._gradeUpdatedAt = Math.max(lGrTs, svGrTs);
+        }
         return merged;
       });
       if (reAliased.length) {
@@ -18090,6 +18400,7 @@ function startCloudListen() {
     if (data.bookPrices) D.bookPrices = mergeKeyedByU(D.bookPrices, data.bookPrices);
     if (data.bookBillOv) D.bookBillOv = mergeKeyedByU(D.bookBillOv, data.bookBillOv);
     if (data.meAnalysis) D.meAnalysis = mergeKeyedByU(D.meAnalysis, data.meAnalysis);
+    if (data.nyPlan) { D.nyPlan = mergeKeyedByU(D.nyPlan, data.nyPlan); clearSCForDateCache(); }
     if (data.acadSessions) D.acadSessions = data.acadSessions;
     if (data.parentConsult) D.parentConsult = mergeArrById(D.parentConsult, data.parentConsult, null, D.tombstones?.parentConsult);
     if (data.tomaScores) D.tomaScores = mergeArrById(D.tomaScores, data.tomaScores, null, D.tombstones?.tomaScores);
@@ -18362,6 +18673,7 @@ function buildCoursePayload(){
     bookPrices: D.bookPrices||{},
     bookBillOv: D.bookBillOv||{},
     meAnalysis: D.meAnalysis||{},
+    nyPlan: D.nyPlan||{},
     slots: SLOTS_LEGACY,
     slotsAug: SLOTS_AUG,
     // ⚠ 사고력↔저학년/고학년 이름 겹침 별칭(SAGO_ID_ALIAS)은 예전엔 이 기기의 localStorage에만
@@ -18418,7 +18730,7 @@ function pushCloudNow() {
       Object.entries(bySid||{}).forEach(([sid,rec])=>{ payload['meRanges/'+ym+'/'+fbEscapeKey(sid)]=fbSanitizeForWrite(rec); });
     });
     // 교재비 가격표·건별 조정도 키별 경로로 쪼개서 올린다(통째로 올리면 이 기기가 모르는 다른 항목이 지워질 수 있음)
-    ['bookPrices','bookBillOv','meAnalysis'].forEach(f=>{
+    ['bookPrices','bookBillOv','meAnalysis','nyPlan'].forEach(f=>{
       const m=payload[f]||{}; delete payload[f];
       Object.entries(m).forEach(([k,v])=>{ payload[f+'/'+fbEscapeKey(k)]=fbSanitizeForWrite(v); });
     });
@@ -18623,6 +18935,7 @@ function SD() {
   localStorage.setItem('br5_book_prices', JSON.stringify(D.bookPrices||{}));
   localStorage.setItem('br5_book_bill_ov', JSON.stringify(D.bookBillOv||{}));
   localStorage.setItem('br5_me_analysis', JSON.stringify(D.meAnalysis||{}));
+  localStorage.setItem('br5_nyplan', JSON.stringify(D.nyPlan||{}));
   // 사고력 그룹 데이터는 별도의 사고력 전용 클라우드(braining_sagoryeok)로도 함께 보냄.
   // 기본 클라우드(braining)에는 지금까지처럼 전체가 저장되므로, 어느 한쪽이 끊겨도 데이터가 유실되지 않음.
   scheduleSagoPush();
@@ -18663,6 +18976,7 @@ function SD_local() {
   localStorage.setItem('br5_book_prices', JSON.stringify(D.bookPrices||{}));
   localStorage.setItem('br5_book_bill_ov', JSON.stringify(D.bookBillOv||{}));
   localStorage.setItem('br5_me_analysis', JSON.stringify(D.meAnalysis||{}));
+  localStorage.setItem('br5_nyplan', JSON.stringify(D.nyPlan||{}));
 }
 
 // Auto-reconnect on init
@@ -19064,6 +19378,9 @@ function startSagoListen(){
         // 이 기기에서 방금 해제한 연동이 사고력 클라우드의 옛 값으로 되살아날 수 있기 때문.
         const lLk=cur._linkUpdatedAt||0, sLk=incoming._linkUpdatedAt||0;
         const keepLink=(lLk||sLk)?(sLk>lLk?{linkId:incoming.linkId||'',_linkUpdatedAt:sLk}:{linkId:cur.linkId||'',_linkUpdatedAt:lLk}):null;
+        const lGr=cur._gradeUpdatedAt||0, sGr=incoming._gradeUpdatedAt||0;
+        const grSrc0=(lGr||sGr)?(sGr>lGr?incoming:cur):null;
+        const keepGrade=grSrc0?{grade:grSrc0.grade,gradeYear:grSrc0.gradeYear,_gradePrev:grSrc0._gradePrev,_gradePromotedAt:grSrc0._gradePromotedAt,_gradeUpdatedAt:Math.max(lGr,sGr)}:null;
         if(sTs>lTs){
           Object.assign(cur,incoming);
           // Firebase는 빈 배열을 저장하지 않고 필드 자체를 지워버리므로, 더 최신인 서버 쪽에서
@@ -19074,6 +19391,7 @@ function startSagoListen(){
         }
         else Object.keys(incoming).forEach(k=>{ if(cur[k]===undefined)cur[k]=incoming[k]; });
         if(keepLink){cur.linkId=keepLink.linkId;cur._linkUpdatedAt=Math.max(lLk,sLk);}
+        if(keepGrade){Object.assign(cur,keepGrade);if(cur._gradePrev===undefined)delete cur._gradePrev;if(cur._gradePromotedAt===undefined)delete cur._gradePromotedAt;}
         cur.group='사고력';
       });
     }
@@ -19524,7 +19842,7 @@ function init(){
     if(!s.impNotes)s.impNotes=[];
     if(!s.progress)s.progress={series:'',level:'',unit:''};
   });
-  if(!D.notices)D.notices=[];if(!D.makeups)D.makeups=[];if(!D.dismissedMakeups)D.dismissedMakeups=[];if(!D.closureDays)D.closureDays=[];if(!D.dayDefs)D.dayDefs={};if(!D.recentRemovals)D.recentRemovals=[];if(!D.tomaDist)D.tomaDist={};if(!D.pendingMoves)D.pendingMoves=[];if(!D.scMeta)D.scMeta={};if(!D.highClassNames)D.highClassNames={};if(!D.meRanges)D.meRanges={};if(!D.bookPrices)D.bookPrices={};if(!D.bookBillOv)D.bookBillOv={};if(!D.meAnalysis)D.meAnalysis={};
+  if(!D.notices)D.notices=[];if(!D.makeups)D.makeups=[];if(!D.dismissedMakeups)D.dismissedMakeups=[];if(!D.closureDays)D.closureDays=[];if(!D.dayDefs)D.dayDefs={};if(!D.recentRemovals)D.recentRemovals=[];if(!D.tomaDist)D.tomaDist={};if(!D.pendingMoves)D.pendingMoves=[];if(!D.scMeta)D.scMeta={};if(!D.highClassNames)D.highClassNames={};if(!D.meRanges)D.meRanges={};if(!D.bookPrices)D.bookPrices={};if(!D.bookBillOv)D.bookBillOv={};if(!D.meAnalysis)D.meAnalysis={};if(!D.nyPlan)D.nyPlan={};
   if(!D.bookLevelConfig)D.bookLevelConfig=JSON.parse(JSON.stringify(DEFAULT_BOOK_LEVELS));
   applyDuePendingMoves();
   // 🔧 학생 ID 중복 제거: 같은 id가 여러 개 있으면(예: 과거 데이터 병합 과정에서 생성됨),
@@ -19630,6 +19948,14 @@ function init(){
         const lkSrc=newerLkTs>=olderLkTs?newer:older;
         merged.linkId=lkSrc.linkId||'';
         merged._linkUpdatedAt=Math.max(olderLkTs,newerLkTs);
+      }
+      const olderGrTs=older._gradeUpdatedAt||0, newerGrTs=newer._gradeUpdatedAt||0;
+      if(olderGrTs||newerGrTs){
+        const grSrc=newerGrTs>=olderGrTs?newer:older;
+        merged.grade=grSrc.grade;merged.gradeYear=grSrc.gradeYear;merged._gradePrev=grSrc._gradePrev;merged._gradePromotedAt=grSrc._gradePromotedAt;
+        if(merged._gradePrev===undefined)delete merged._gradePrev;
+        if(merged._gradePromotedAt===undefined)delete merged._gradePromotedAt;
+        merged._gradeUpdatedAt=Math.max(olderGrTs,newerGrTs);
       }
       byId[st.id]=merged;
     });
