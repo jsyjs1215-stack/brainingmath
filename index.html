@@ -1065,6 +1065,8 @@ button,input,textarea,select{font-family:inherit;}
     </div>
     <div style="font-size:11px;color:var(--muted);margin-top:7px;line-height:1.5;">※ 위에서 입력한 <b>기본 교재·교과 진행</b>은 선택한 "구분" 쪽 반에만 저장돼요. 반대쪽 반 교재는 등록 후 각 반에서 지정해주세요.</div>
   </div>
+  <div class="fg" id="rm-start-wrap"><label class="flbl">🗓 등원 시작일</label><input class="fi" type="date" id="rm-start">
+    <div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5;">오늘보다 나중 날짜로 정하면, 위에서 고른 시간표는 <b>그날부터</b> 들어가요. 그 전까지는 출석·시간표에 나오지 않아요.</div></div>
   <div class="fg"><label class="flbl">메모</label><textarea class="fta" id="rm-memo" placeholder="특이사항" style="min-height:50px;"></textarea></div>
   <!-- 요일별 수업 교재 설정 -->
   <div id="rm-daydef-box" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--rs);padding:11px 12px;margin-bottom:10px;">
@@ -1343,7 +1345,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-17-lo-board-v128'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-23-abs-undo-v130'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -2275,6 +2277,7 @@ function latestSagoProgR(sid,before){
   return null;
 }
 function sR(date,sid,f,v){
+  const _prevAtt=f==='attend'?(D.R[date]&&D.R[date][sid]?D.R[date][sid].attend:undefined):undefined;
   if(!D.R[date])D.R[date]={};if(!D.R[date][sid])gR(date,sid);
   {const _rec=D.R[date][sid];
    // v116: 숙제·오늘 진도·특이사항을 비우면 "지운 시각"을 남긴다. 저장한 지 2분 안에 다시 고쳐 비우면
@@ -2309,7 +2312,46 @@ function sR(date,sid,f,v){
     if(v==null||v==='')markDeleted('fieldClears',date+'|'+sid+'|'+f);
     else clearDeleted('fieldClears',date+'|'+sid+'|'+f);
   }
+  // v130: 결석을 잘못 눌렀다가 출석 등으로 되돌리면, 그때 자동으로 생긴 보강 대기도 함께 지운다.
+  // (예전엔 기록은 출석으로 바뀌어도 보강 대기가 남아서 다른 선생님 화면엔 계속 결석·보강 대기로 보였다)
+  if(f==='attend'&&_prevAtt==='결석'&&v!=='결석')cleanupRevertedAbsMakeups(date,sid,true);
   SD();
+}
+// 그날 같은 아이(연동된 다른 반 포함)의 결석이 하나도 안 남았으면, 아직 예약 전인 자동 보강 대기를 지운다.
+// 예약까지 잡힌 보강은 함부로 지우지 않고 알려만 준다. 삭제 표시(무덤)를 남겨 다른 기기에서도 지워진다.
+function cleanupRevertedAbsMakeups(date,sid,notify){
+  const base=dispStuName(sid);
+  const stillAbs=(D.S||[]).some(x=>x&&dispStuName(x.id)===base&&D.R[date]&&D.R[date][x.id]&&D.R[date][x.id].attend==='결석');
+  if(stillAbs)return 0;
+  const mine=(D.makeups||[]).filter(m=>m&&m.absDate===date&&dispStuName(m.studentId)===base&&m.status!=='done');
+  const del=mine.filter(m=>m.status==='pending'&&!m.mkDate);
+  const kept=mine.filter(m=>!del.includes(m));
+  if(del.length){
+    markDeleted('makeups',del.map(m=>m.id));
+    const ids=new Set(del.map(m=>m.id));
+    D.makeups=D.makeups.filter(m=>!ids.has(m.id));
+  }
+  if(notify){
+    if(kept.length)setTimeout(()=>{try{toast(`⚠ ${base} ${date} 결석은 취소됐지만 이미 잡힌 보강 예약이 있어요 — 결석&보강에서 확인해 주세요`);}catch(e){}},400);
+    else if(del.length)setTimeout(()=>{try{toast(`${base} ${date} 결석 취소 — 보강 대기도 함께 지웠어요`);}catch(e){}},400);
+  }
+  return del.length;
+}
+// 예전에 결석을 되돌렸는데 남아버린 보강 대기(그날 기록이 결석이 아닌데 대기중인 것)
+function orphanAbsMakeups(){
+  return (D.makeups||[]).filter(m=>{
+    if(!m||m.status!=='pending'||m.mkDate||!m.absDate)return false;
+    const base=dispStuName(m.studentId);
+    const recs=(D.S||[]).filter(x=>x&&dispStuName(x.id)===base).map(x=>D.R[m.absDate]&&D.R[m.absDate][x.id]).filter(Boolean);
+    if(!recs.length)return false; // 기록 자체가 없는 보강(직접 추가한 것 등)은 건드리지 않음
+    return recs.every(r=>r.attend&&r.attend!=='결석');
+  });
+}
+function cleanOrphanAbsMakeups(){
+  const list=orphanAbsMakeups();if(!list.length)return;
+  if(!confirm(`출석으로 바뀐 결석의 보강 대기 ${list.length}건을 지울까요?\n\n${list.map(m=>m.absDate+' '+dispStuName(m.studentId)).join('\n')}\n\n(수업 기록은 그대로예요)`))return;
+  let n=0;list.forEach(m=>{n+=cleanupRevertedAbsMakeups(m.absDate,m.studentId,false);});
+  SD();renderAll();toast(`보강 대기 ${n}건을 정리했어요`);
 }
 function prevR(sid,before){
   // 직전 특이사항 탐색 — 실제로 "특이사항(note)"이 입력된 가장 최근 기록을 찾음.
@@ -2629,7 +2671,15 @@ function _getSCForDateRaw(date){
   const nyM=nyMeta();
   if(nyM&&nyM.date&&!nyM.appliedAt&&date>=nyM.date&&nySlotEntries().length){
     base=JSON.parse(JSON.stringify(base));
-    nyApplySlotsTo(base);
+    nyApplySlotsTo(base,date);
+  }
+  // v129: 등원 시작일 전이라 보관 중인 시간표 — 조회 날짜가 시작일 이후면 미리 넣어서 보여준다
+  {
+    const st=(D.S||[]).filter(s=>s&&Array.isArray(s.pendingSlots)&&s.pendingSlots.length&&s.startDate&&s.startDate<=date&&!nyPlanCovers(s.id,date));
+    if(st.length){
+      base=JSON.parse(JSON.stringify(base));
+      st.forEach(s=>s.pendingSlots.forEach(ds=>{const [d,sl]=ds.split('|');if(!base[d])base[d]={};if(!Array.isArray(base[d][sl]))base[d][sl]=[];if(!base[d][sl].includes(s.id))base[d][sl].push(s.id);}));
+    }
   }
   const pending=(D.pendingMoves||[]).filter(pm=>!pm.applied&&pm.effectiveDate<=date);
   if(!pending.length)return base;
@@ -2658,7 +2708,7 @@ function saveSchSnapshot(){
 // 그 적용일 기준으로 스냅샷을 남긴다 (관리자가 그날 앱을 열지 않았어도 날짜가 정확히 유지되도록,
 // "오늘" 날짜가 아니라 원래 예정했던 effectiveDate로 스냅샷을 저장함).
 function applyDuePendingMoves(){
-  const nyDone=applyNyPlanIfDue();
+  const nyDone=applyNyPlanIfDue()|applyDueStarts();
   if(!D.pendingMoves||!D.pendingMoves.length)return nyDone;
   const today=tdk();
   let changed=false;
@@ -3015,7 +3065,7 @@ function populateSchGrid(sid){
   DAYS.forEach(day=>{
     html+=`<tr><td class="day-col">${day}</td>`;
     slots.forEach(sl=>{
-      const checked=(D.SC[day]?.[sl.id]||[]).includes(sid)?'checked':'';
+      const checked=((D.SC[day]?.[sl.id]||[]).includes(sid)||stuPendingHas(sid,day,sl.id))?'checked':'';
       // 체크할 때마다 아래 "요일별 고정 설정"이 바로 갱신되도록 함 — 신규 등록 중에도 저장하지 않고
       // 바로 그 자리에서 시간대별 담임(고학년) 등을 지정할 수 있게 하기 위함
       html+=`<td><input type="checkbox" id="sg-${day}-${sl.id}" ${checked} onchange="renderRMDayDefList(RT)"></td>`;
@@ -3040,7 +3090,7 @@ function populateSatGrid(sid){
   const wrap=document.getElementById('rm-sat-grid');
   if(!wrap)return;
   wrap.innerHTML=SAT_SLOTS.map(sl=>{
-    const checked=(D.SC['토']?.[sl.id]||[]).includes(sid)?'checked':'';
+    const checked=((D.SC['토']?.[sl.id]||[]).includes(sid)||stuPendingHas(sid,'토',sl.id))?'checked':'';
     return`<label style="display:flex;align-items:center;gap:5px;background:#fff;border:1px solid #FDE68A;border-radius:20px;padding:5px 11px;font-size:12px;cursor:pointer;">
       <input type="checkbox" id="sg-토-${sl.id}" ${checked}> ${esc(sl.label)}
     </label>`;
@@ -4322,9 +4372,11 @@ function nyPutRaw(sid,patch){
 }
 function nySlotsList(v){return v.slots==='none'?[]:(v.slots||[]);}
 // 시간표(sc)에 예약된 새 배정을 반영 — 예약된 학생만 평일 칸에서 모두 빼고 새 칸에 넣는다. 다른 학생은 그대로.
-function nyApplySlotsTo(sc){
+function nyApplySlotsTo(sc,date){
   nySlotEntries().forEach(v=>{
     const sid=v.sid;
+    const st=gS(sid);
+    if(date&&st&&st.startDate&&st.startDate>date)return; // 아직 등원 전 — 시작일에 들어간다
     DAYS.forEach(d=>{ if(!sc[d])return; allSlotDefs().forEach(sl=>{ const a=sc[d][sl.id]; if(Array.isArray(a)&&a.includes(sid))sc[d][sl.id]=a.filter(x=>x!==sid); }); });
     nySlotsList(v).forEach(ds=>{ const [d,sl]=ds.split('|'); if(!sc[d])sc[d]={}; if(!Array.isArray(sc[d][sl]))sc[d][sl]=[]; if(!sc[d][sl].includes(sid))sc[d][sl].push(sid); });
   });
@@ -4350,7 +4402,12 @@ function applyNyPlanIfDue(){
   if(!D.SCH.some(s=>s.from===prev))D.SCH.push({from:prev,sc:JSON.parse(JSON.stringify(D.SC))});
   // 2) 새 시간표 반영
   const actSlot=slotEs.filter(v=>{const s=gS(v.sid);return s&&s.status!=='퇴원';});
-  nyApplySlotsTo(D.SC);
+  // v129: 예약된 새 시간표가 우선 — 등원 시작일이 적용일보다 늦은 신규는 그 시간표를 보관했다가 시작일에 넣는다
+  slotEs.forEach(v=>{const s=gS(v.sid);if(!s)return;
+    if(s.startDate&&s.startDate>m.date){s.pendingSlots=nySlotsList(v).slice();s._updatedAt=now;}
+    else if(s.pendingSlots){delete s.pendingSlots;s._updatedAt=now;}
+  });
+  nyApplySlotsTo(D.SC,m.date);
   actSlot.forEach(v=>touchSC(v.sid));
   let lvN=0;
   // 3-a) v125: 시간마다 정한 반 레벨로 사고력 아이 레벨·담당을 자동으로 맞춘다
@@ -4383,7 +4440,7 @@ function applyNyPlanIfDue(){
 }
 function nyCurSlots(sid){
   const out=[];
-  DAYS.forEach(d=>regSlots().forEach(sl=>{ if((D.SC[d]?.[sl.id]||[]).includes(sid))out.push(d+'|'+sl.id); }));
+  DAYS.forEach(d=>regSlots().forEach(sl=>{ if((D.SC[d]?.[sl.id]||[]).includes(sid)||stuPendingHas(sid,d,sl.id))out.push(d+'|'+sl.id); }));
   return out;
 }
 function nySlotsText(list){
@@ -4553,7 +4610,7 @@ function rSagoClassBoard(){
       <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px;">
         <select class="fsel" style="width:auto;padding:2px 4px;font-size:11.5px;${c?`color:${c.fg};font-weight:700;`:''}" onchange="sagoSetClassLevel('${key}',this.value)"><option value="">반 레벨</option>${LEVELS.map(l=>`<option ${l===lv?'selected':''}>${l}</option>`).join('')}</select>
         <span style="font-size:11px;font-weight:700;color:${mem.length?'#5B21B6':'var(--muted)'};">${mem.length}명</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px;">${mem.map(s=>`<span style="font-size:11.5px;background:rgba(255,255,255,.85);border:1px solid #C4B5FD;border-radius:10px;padding:1px 4px 1px 7px;white-space:nowrap;">${esc(dispStuName(s.id))}<a href="javascript:void(0)" title="이 반에서 빼기" onclick="nyClassRemove(${escAttr(JSON.stringify(s.id))},'${day}','${sl.id}')" style="color:#9CA3AF;text-decoration:none;margin-left:3px;">✕</a></span>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px;">${mem.map(s=>`<span style="font-size:11.5px;background:rgba(255,255,255,.85);border:1px solid #C4B5FD;border-radius:10px;padding:1px 4px 1px 7px;white-space:nowrap;">${esc(dispStuName(s.id))}${nyNewTag(s)}<a href="javascript:void(0)" title="이 반에서 빼기" onclick="nyClassRemove(${escAttr(JSON.stringify(s.id))},'${day}','${sl.id}')" style="color:#9CA3AF;text-decoration:none;margin-left:3px;">✕</a></span>`).join('')}</div>
       <input id="nyin-${day}-${sl.id}" list="ny-sago-names" placeholder="+ 이름 후 Enter" style="width:100%;box-sizing:border-box;padding:4px 5px;border:1px dashed #A78BFA;border-radius:6px;font-size:11.5px;background:rgba(255,255,255,.9);"
         onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();nyClassAdd('${day}','${sl.id}',this.value);}" onchange="if(this.value&&nyFindSago(this.value)&&nyFindSago(this.value)!=='many'){nyClassAdd('${day}','${sl.id}',this.value);}">
     </td>`;
@@ -4629,7 +4686,7 @@ function rLoClassBoard(){
     const mem=kids.filter(s=>nyPlannedSlots(s.id).includes(day+'|'+sl.id)).sort((a,b)=>GO.indexOf(a.grade)-GO.indexOf(b.grade)||a.id.localeCompare(b.id,'ko'));
     return `<td style="padding:5px;border:1px solid #BFDBFE;vertical-align:top;background:#fff;min-width:150px;">
       <div style="font-size:11px;font-weight:700;color:${mem.length?'#1D4ED8':'var(--muted)'};text-align:right;margin-bottom:3px;">${mem.length}명</div>
-      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px;">${mem.map(s=>`<span style="font-size:11.5px;background:#F8FAFC;border:1px solid #BFDBFE;border-radius:10px;padding:1px 4px 1px 6px;white-space:nowrap;"><span style="font-size:9.5px;color:var(--muted);">${esc(GL[s.grade]||'')}</span> ${esc(dispStuName(s.id))}<a href="javascript:void(0)" title="이 칸에서 빼기" onclick="nyClassRemove(${escAttr(JSON.stringify(s.id))},'${day}','${sl.id}')" style="color:#9CA3AF;text-decoration:none;margin-left:3px;">✕</a></span>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px;">${mem.map(s=>`<span style="font-size:11.5px;background:#F8FAFC;border:1px solid #BFDBFE;border-radius:10px;padding:1px 4px 1px 6px;white-space:nowrap;"><span style="font-size:9.5px;color:var(--muted);">${esc(GL[s.grade]||'')}</span> ${esc(dispStuName(s.id))}${nyNewTag(s)}<a href="javascript:void(0)" title="이 칸에서 빼기" onclick="nyClassRemove(${escAttr(JSON.stringify(s.id))},'${day}','${sl.id}')" style="color:#9CA3AF;text-decoration:none;margin-left:3px;">✕</a></span>`).join('')}</div>
       <input id="nylo-${day}-${sl.id}" list="ny-lo-names" placeholder="+ 이름 후 Enter" style="width:100%;box-sizing:border-box;padding:4px 5px;border:1px dashed #93C5FD;border-radius:6px;font-size:11.5px;"
         onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();nyLoAdd('${day}','${sl.id}',this.value);}" onchange="if(this.value&&nyFindLo(this.value)&&nyFindLo(this.value)!=='many'){nyLoAdd('${day}','${sl.id}',this.value);}">
     </td>`;
@@ -4704,6 +4761,51 @@ function rNyPlanSection(){
   if(!sg.length)out+='<div class="empty">사고력 학생이 없어요</div>';
   return out;
 }
+
+// ═══ v129: 등원 시작일 ═══════════════════
+// 신규 학생을 미리 등록할 때 시작일이 오늘보다 나중이면, 고른 시간표를 s.pendingSlots(['월|G2',…])에
+// 보관하고 실제 시간표(D.SC)에는 넣지 않는다 → 그 전까지 출석·시간표·결석 집계에 나오지 않는다.
+// 시작일이 되면(그날 처음 앱을 연 기기에서) D.SC에 넣고 시작일 기준 시간표 이력을 남긴다.
+function stuPendingHas(sid,day,slot){const s=gS(sid);return !!(s&&Array.isArray(s.pendingSlots)&&s.pendingSlots.includes(day+'|'+slot));}
+function stuNotStarted(s,date){return !!(s&&s.startDate&&s.startDate>(date||tdk()));}
+function nyPlanCovers(sid,date){const m=nyMeta();if(!m||m.appliedAt||!m.date||date<m.date)return false;const v=nyGet(sid);return !!(v&&v.slots!==undefined);}
+function rmStartVal(){const w=document.getElementById('rm-start-wrap');if(!w||w.style.display==='none')return null;return document.getElementById('rm-start')?.value||'';}
+function applyStartDeferral(ids){
+  const v=rmStartVal();if(v===null)return;
+  const today=tdk(),now=Date.now();
+  ids.forEach(id=>{
+    const s=gS(id);if(!s)return;
+    if(v&&v>today){
+      const got=[];
+      Object.keys(D.SC||{}).forEach(d=>Object.keys(D.SC[d]||{}).forEach(sl=>{const a=D.SC[d][sl];if(Array.isArray(a)&&a.includes(id)){got.push(d+'|'+sl);D.SC[d][sl]=a.filter(x=>x!==id);}}));
+      s.startDate=v;s.pendingSlots=got;s._updatedAt=now;touchSC(id);
+    }else{
+      // 오늘 시작(또는 시작일을 오늘 이전으로 당김) — 시간표는 이미 위에서 실제 시간표에 들어갔다
+      if(v)s.startDate=v;
+      if(s.pendingSlots)delete s.pendingSlots;
+      s._updatedAt=now;
+    }
+  });
+}
+function applyDueStarts(){
+  const today=tdk(),now=Date.now();let changed=false;
+  (D.S||[]).forEach(s=>{
+    if(!s||!Array.isArray(s.pendingSlots)||!s.startDate||s.startDate>today)return;
+    if(nyPlanCovers(s.id,today))return; // 새해 예약 적용 때 함께 처리
+    s.pendingSlots.forEach(ds=>{const [d,sl]=ds.split('|');if(!D.SC[d])D.SC[d]={};if(!Array.isArray(D.SC[d][sl]))D.SC[d][sl]=[];if(!D.SC[d][sl].includes(s.id))D.SC[d][sl].push(s.id);});
+    delete s.pendingSlots;s._updatedAt=now;touchSC(s.id);
+    if(!D.SCH)D.SCH=[];
+    const ei=D.SCH.findIndex(x=>x.from===s.startDate);
+    const snap={from:s.startDate,sc:JSON.parse(JSON.stringify(D.SC))};
+    if(ei>=0)D.SCH[ei]=snap;else D.SCH.push(snap);
+    D.SCH.sort((a,b)=>a.from.localeCompare(b.from));
+    changed=true;
+  });
+  if(changed)clearSCForDateCache();
+  return changed;
+}
+function startBadge(s){return stuNotStarted(s)?`<span class="badge" style="background:#ECFDF5;color:#047857;border-color:#A7F3D0;">🗓 ${esc(s.startDate.slice(5).replace('-','/'))}부터 등원</span>`:'';}
+function nyNewTag(s){return stuNotStarted(s)?`<span style="font-size:9px;color:#047857;font-weight:700;"> 신규 ${esc(s.startDate.slice(5).replace('-','/'))}~</span>`:'';}
 // ═══ v123: 새해 학년 올리기 ═══════════════════
 // 한 아이가 사고력+저학년처럼 여러 반 기록을 갖고 있어도 한 줄로 묶어 함께 올린다.
 // 올린 학생에게는 gradeYear(=올해)와 이전 학년(_gradePrev)을 남겨 두 번 올라가지 않고, 되돌리기도 할 수 있다.
@@ -4861,7 +4963,7 @@ function rMgr(){
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           ${esc(dispStuName(s.id))}
-          <span class="badge" style="background:#F1F5F9;color:var(--muted);border-color:var(--bdr);">${GL[s.grade]||s.grade}</span>
+          <span class="badge" style="background:#F1F5F9;color:var(--muted);border-color:var(--bdr);">${GL[s.grade]||s.grade}</span>${startBadge(s)}
           ${stuSubjBadgesHtml(s)}
           ${hasImportantUndismissedNotes(s.id)?'<span style="color:#DC2626;font-size:14px;" title="강조된 중요내용 있음">⚠️📌</span>':hasImp?'<span style="color:#F59E0B;font-size:14px;" title="중요내용 있음">📌</span>':''}
           ${isWithdrawn?`<span class="wd-badge">퇴원 ${s.withdrawDate||''}</span><button onclick="event.stopPropagation();openWithdrawDateModal('${esc(s.id)}')" style="border:1px solid var(--bdr);background:#fff;color:var(--pri2);cursor:pointer;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:600;">✏️ 날짜수정</button>`:''}
@@ -5847,7 +5949,7 @@ function rHisDet(sid,backFn,extraHtml,schedulePillsHtml,afterStatCardHtml,mergeI
       <div style="flex:1;min-width:0;">
         <div style="font-size:19px;font-weight:700;">${esc(dispStuName(sid))}</div>
         <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;align-items:center;">
-          <span class="badge" style="background:#F1F5F9;color:var(--muted);border-color:var(--bdr);">${GL[s.grade]||s.grade}</span>
+          <span class="badge" style="background:#F1F5F9;color:var(--muted);border-color:var(--bdr);">${GL[s.grade]||s.grade}</span>${startBadge(s)}
           ${stuSubjBadgesHtml(s)}
           ${(()=>{
             // 🧮 대표 담임(자동계산) — 고학년만: 실제 이번 주 시간표 기준 주간 총 수업시간이 가장 많은 선생님
@@ -6438,7 +6540,10 @@ function rMku(){
         // 결석 기록 자체는 그대로 있으니 여기서 다시 자동으로 만들어내면 안 됨 —
         // 삭제해도 화면을 새로고침할 때마다 계속 되살아나던 문제가 이것 때문이었음.
         const dismissed=D.dismissedMakeups.some(x=>x.date===date&&dispStuName(x.sid)===base);
-        if(!exists&&!dismissed){
+        // v130: 결석 취소로 지운 보강을, 아직 그 취소를 못 받은 기기의 옛 결석 기록이 되살리지 않도록
+        const delTs=D.tombstones&&D.tombstones.makeups&&D.tombstones.makeups[`mk-${date}-${sid}`];
+        const staleAbs=!!(delTs&&(r._updatedAt||0)<=delTs);
+        if(!exists&&!dismissed&&!staleAbs){
           // ⚠ id를 date+sid 기준으로 고정해서, 여러 기기에서 거의 동시에 같은 결석에 대해
           // 각자 자동 생성하더라도 같은 id로 합쳐지게 함 (예전엔 Date.now()+Math.random()이라
           // 기기마다 다른 id가 생겨서, 한쪽에서 완료/삭제해도 다른 기기의 중복 항목이 남아있었음)
@@ -6464,6 +6569,10 @@ function rMku(){
   const filters=['pending','scheduled','done'];
   const fLabels={pending:'대기중',scheduled:'예약됨',done:'완료'};
   let out=`<div id="pmk-sec">${pmkSecHtml()}</div>`+rAbsMgmt(); // v120: 학부모 보강 신청
+  {const orph=orphanAbsMakeups().filter(mkuInGroup);
+   if(orph.length)out+=`<div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:var(--rs);padding:9px 11px;margin-bottom:10px;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+     <span style="flex:1;min-width:200px;">⚠ <b>출석으로 바뀐 결석인데 보강 대기가 남아 있어요 ${orph.length}건</b> — ${orph.map(m=>esc(m.absDate.slice(5).replace('-','/')+' '+dispStuName(m.studentId))).join(', ')}</span>
+     <button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="cleanOrphanAbsMakeups()">정리하기</button></div>`;}
   out+=`<div style="display:flex;gap:6px;margin-bottom:10px;">`;
   filters.forEach(f=>{
     const cnt=D.makeups.filter(m=>m.status===f&&mkuInGroup(m)).length;
@@ -10653,6 +10762,7 @@ function saveLoHiLinkedStu({name,grade,school,grp,memo,subjectsArr}){
   readSchGrid(primaryId);
   if(grp==='고학년')readSatGrid(primaryId);
   readSchGrid2(secondaryId);
+  applyStartDeferral([primaryId,secondaryId]);
   saveSchSnapshot();
   SD();
   trackLinkedWrite(`${name} 저학년+고학년 동시 등록 (${groupLabel(grp)} · ${groupLabel(otherGrp)})`);
@@ -10752,6 +10862,12 @@ function openRM(sid){
   document.getElementById('rm-rename-btn').style.display=isE?'block':'none';
   document.getElementById('rm-grade').value=s?.grade||(grp==='고학년'?'m1':grp==='사고력'?'1':'2');
   document.getElementById('rm-school').value=s?.school||'';
+  // v129: 등원 시작일 — 신규 등록, 또는 아직 등원 전인 학생을 고칠 때만 보여준다
+  {
+    const notYet=!!(s&&s.startDate&&s.startDate>tdk());
+    const w=document.getElementById('rm-start-wrap');if(w)w.style.display=(!isE||notYet)?'block':'none';
+    const st=document.getElementById('rm-start');if(st)st.value=isE?(notYet?s.startDate:''):tdk();
+  }
   // 📌 신규 등록은 "기본 교재"를 비워둔 채 시작 — 아래 "요일별 수업 교재 고정 설정"에서 교재를
   // 정하면 saveStu()에서 그 값을 기본 교재로 자동 채워줌. 등록 즉시 아이비츠/쎈 같은 값이
   // 강제로 채워져 있던 예전 방식 대신, 고정 설정이 있으면 그게 기준이 되도록 함.
@@ -10857,6 +10973,7 @@ function saveStu(){
   // 토요일(원장T)은 고학년일 때만 저장 — 다른 그룹으로 등록/전환한 경우 실수로 남아있던 토요일
   // 체크가 저장되지 않도록 함(그룹 전환 시 rm-sat-grid-wrap 자체가 숨겨져 체크도 항상 꺼져 있음)
   if(grp==='고학년')readSatGrid(isE?RT:name);
+  applyStartDeferral([isE?RT:name]);
   // 시간표 변경 시 스냅샷 저장 (날짜별 시간표 이력)
   saveSchSnapshot();
   // 요일별 교재 설정 저장
@@ -10952,6 +11069,7 @@ function saveLinkedStu({name,grade,school,grp,memo,subjectsArr}){
     });
   });
   touchSC(sagoId);touchSC(loId);
+  applyStartDeferral([loId,sagoId]);
   saveSchSnapshot();
   SD();
   // ⚠ 이 등록은 서로 다른 두 클라우드에 나눠 저장되므로, 두 쪽 저장 결과를 반드시 확인한다
