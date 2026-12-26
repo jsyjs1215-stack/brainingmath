@@ -1342,10 +1342,12 @@ button,input,textarea,select{font-family:inherit;}
 
 <div class="toast" id="toast"></div>
 
+<!-- lz-string 1.5.0 (MIT License, Copyright (c) 2013 pieroxy) — 이 기기 저장공간 절약용 압축 -->
+<script>var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){if(null==o)return i.decompress(o);for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}();"function"==typeof define&&define.amd?define(function(){return LZString}):"undefined"!=typeof module&&null!=module?module.exports=LZString:"undefined"!=typeof angular&&null!=angular&&angular.module("LZString",[]).factory("LZString",function(){return LZString});</script>
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-23-abs-undo-v130'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-26-local-storage-v131'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -1797,19 +1799,117 @@ let FULLSCH_SAT_VIEW=false;   // 고학년 전체시간표에서 "토요일(원�
 function setFullSchSatView(v){FULLSCH_SAT_VIEW=v;renderAll();}
 function setTtTeacherFilter(t){TT_TEACHER_FILTER=t;renderAll();}
 
+// ═══ v131: 이 기기 저장공간(브라우저 localStorage, 약 5MB) ═══════════════════
+// 수업기록(D.R)이 한 달에 60만 글자씩 늘어 브라우저 저장 한도(약 500만 글자)에 닿았다.
+// 한도를 넘으면 localStorage.setItem이 오류를 내는데, 예전엔 SD()·클라우드 받기 도중에 그 오류로
+// 멈춰서 ① 클라우드로 올리기가 예약되지 않고 ② 다른 선생님 변경을 받아도 화면이 안 바뀌었다.
+// 이제: 수업기록은 달별로 나눠 저장하고 지난달보다 오래된 달·시간표 이력은 압축(약 1/10)한다.
+// 바뀐 항목만 다시 쓰고, 그래도 실패하면 알려만 주고 클라우드 연동은 계속한다.
+const LSZ='\u0001Z';
+const _lsCache={};      // 키 → 마지막으로 쓴 내용(바뀌지 않았으면 다시 쓰지 않음)
+let _lsFailKeys=new Set();
+function lsWarn(k,e){
+  console.warn('[이 기기 저장] 실패 '+k,e);
+  const first=!_lsFailKeys.size;_lsFailKeys.add(k);
+  if(first)setTimeout(()=>{try{toast('⚠ 이 컴퓨터의 저장 공간이 가득 찼어요 — 클라우드에는 계속 저장되고 있어요');}catch(_){}},300);
+}
+function lsSetRaw(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return e||true;}}
+// 그 밖의 작은 설정 저장도 저장공간이 가득 차서 실패할 때 앱이 멈추지 않도록
+function lsSet(k,v){const r=lsSetRaw(k,v);if(r!==true)lsWarn(k,r);}
+function lsPut(k,obj,compress){
+  let j;try{j=JSON.stringify(obj===undefined?null:obj);}catch(e){return false;}
+  const tag=(compress?'Z':'P')+j;
+  if(_lsCache[k]===tag)return true;
+  let v=j;
+  if(compress&&typeof LZString!=='undefined'){try{v=LSZ+LZString.compressToUTF16(j);}catch(e){v=j;}}
+  let r=lsSetRaw(k,v);
+  if(r!==true){try{localStorage.removeItem(k);}catch(_){} r=lsSetRaw(k,v);} // 예전 값 자리를 비우고 한 번 더
+  if(r===true){_lsCache[k]=tag;_lsFailKeys.delete(k);return true;}
+  delete _lsCache[k];lsWarn(k,r);return false;
+}
+function lsGetJSON(k,def){
+  try{
+    const v=localStorage.getItem(k);if(v==null)return def;
+    const z=v.startsWith(LSZ);
+    const j=z?(typeof LZString!=='undefined'?LZString.decompressFromUTF16(v.slice(LSZ.length)):null):v;
+    if(j==null||j==='')return def;
+    const o=JSON.parse(j);
+    _lsCache[k]=(z?'Z':'P')+j;
+    return o==null?def:o;
+  }catch(e){console.warn('[이 기기 저장] 읽기 실패 '+k,e);return def;}
+}
+// 지난달·이번달(자주 고치는 달)은 그대로, 그보다 오래된 달은 압축
+function lsMonthPlain(m){
+  const t=new Date();const p=new Date(t.getFullYear(),t.getMonth()-1,1);
+  const pm=p.getFullYear()+'-'+String(p.getMonth()+1).padStart(2,'0');
+  return !(m<pm);
+}
+function lsLoadR(){
+  const idx=lsGetJSON('br5_r_idx',null);
+  const R=Array.isArray(idx)?{}:lsGetJSON('br5_r',{});
+  if(Array.isArray(idx))idx.forEach(m=>{const part=lsGetJSON('br5_r_'+m,null);if(part&&typeof part==='object')Object.assign(R,part);});
+  return R;
+}
+function lsSaveR(){
+  const by={};
+  Object.keys(D.R||{}).forEach(d=>{const m=String(d).slice(0,7);(by[m]||(by[m]={}))[d]=D.R[d];});
+  const months=Object.keys(by).sort();
+  // 예전 방식(통째로 한 칸) — 먼저 지워서 자리를 만든다(내용은 지금 화면 메모리와 클라우드에 그대로 있음)
+  try{if(localStorage.getItem('br5_r')!=null){localStorage.removeItem('br5_r');delete _lsCache['br5_r'];}}catch(e){}
+  const prev=lsGetJSON('br5_r_idx',[]);
+  let ok=true;
+  months.forEach(m=>{if(!lsPut('br5_r_'+m,by[m],!lsMonthPlain(m)))ok=false;});
+  (Array.isArray(prev)?prev:[]).forEach(m=>{if(!by[m]){try{localStorage.removeItem('br5_r_'+m);}catch(e){} delete _lsCache['br5_r_'+m];}});
+  lsPut('br5_r_idx',months,false);
+  return ok;
+}
+function lsUsage(){
+  let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length;}}catch(e){}
+  return n;
+}
+// 이 기기에 앱 자료 전체 저장 (SD·SD_local·클라우드 받기가 함께 씀)
+function saveLocalAll(){
+  lsPut('br5_s',D.S);
+  lsPut('br5_sc',D.SC);
+  lsSaveR();
+  lsPut('br5_c',D.C);
+  lsPut('br5_n',D.notices);
+  lsPut('br5_m',D.makeups);
+  lsPut('br5_dismissed_mk',D.dismissedMakeups||[]);
+  lsPut('br5_cl',D.closureDays||[]);
+  lsPut('br5_dd',D.dayDefs||{});
+  lsPut('br5_sessions',D.acadSessions||[]);
+  lsPut('br5_sch',D.SCH||[],true);
+  lsPut('br5_pc',D.parentConsult||[]);
+  lsPut('br5_toma',D.tomaScores||[]);
+  lsPut('br5_me',D.meScores||[]);
+  lsPut('br5_toma_dist',D.tomaDist||{});
+  lsPut('br5_pending_moves',D.pendingMoves||[]);
+  lsPut('br5_sc_meta',D.scMeta||{});
+  lsPut('br5_tombstones',D.tombstones||{});
+  lsPut('br5_rm',D.recentRemovals||[]);
+  lsPut('br5_book_levels',D.bookLevelConfig||null);
+  lsPut('br5_high_classnames',D.highClassNames||{});
+  lsPut('br5_score_tpl',D.scoreTemplates||[]);
+  lsPut('br5_me_ranges',D.meRanges||{});
+  lsPut('br5_book_prices',D.bookPrices||{});
+  lsPut('br5_book_bill_ov',D.bookBillOv||{});
+  lsPut('br5_me_analysis',D.meAnalysis||{});
+  lsPut('br5_nyplan',D.nyPlan||{});
+}
 // ═══ DATA ═════════════════════════════════
 function LD(){
   try{return{
     S:JSON.parse(localStorage.getItem('br5_s')||'null')||DS,
     SC:JSON.parse(localStorage.getItem('br5_sc')||'null')||DSCH,
-    R:JSON.parse(localStorage.getItem('br5_r')||'{}'),
+    R:lsLoadR(),
     C:JSON.parse(localStorage.getItem('br5_c')||'null')||DCON,
     notices:JSON.parse(localStorage.getItem('br5_n')||'[]'),
     makeups:JSON.parse(localStorage.getItem('br5_m')||'[]'),
     closureDays:JSON.parse(localStorage.getItem('br5_cl')||'[]'),
     dayDefs:JSON.parse(localStorage.getItem('br5_dd')||'{}'),
     acadSessions:JSON.parse(localStorage.getItem('br5_sessions')||'null'),
-    SCH:JSON.parse(localStorage.getItem('br5_sch')||'[]'),
+    SCH:lsGetJSON('br5_sch',[]),
     parentConsult:JSON.parse(localStorage.getItem('br5_pc')||'[]'),
     tomaScores:JSON.parse(localStorage.getItem('br5_toma')||'[]'),
     meScores:JSON.parse(localStorage.getItem('br5_me')||'[]'),
@@ -1853,7 +1953,7 @@ let ActiveGroup=localStorage.getItem('br5_group')||'저학년';
 function setActiveGroup(g){
   if(ActiveGroup===g)return;
   ActiveGroup=g;
-  localStorage.setItem('br5_group',g);
+  lsSet('br5_group',g);
   // 그룹을 바꾸면 다른 그룹에서 검색하던 내용·보고 있던 학생 상세화면이 그대로 남아있지 않고
   // 새 그룹의 깨끗한 화면(전체 목록)이 뜨도록 모든 탭의 검색/상세보기 상태를 초기화
   HSid=null;HSearch='';
@@ -1956,7 +2056,7 @@ function registerSagoAlias(originalName,displayId){
   if(SAGO_ID_ALIAS[originalName]===displayId)return;
   SAGO_ID_ALIAS[originalName]=displayId;
   SAGO_ID_ALIAS_REV[displayId]=originalName;
-  try{ localStorage.setItem('br5_sago_alias',JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
+  try{ lsSet('br5_sago_alias',JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
 }
 
 // ═══ 🔗 연동 저장 확인 (두 클라우드에 나눠 쓰는 위험 관리) ══════════════
@@ -1970,7 +2070,7 @@ function registerSagoAlias(originalName,displayId){
 //      (직접 "지금 다시 시도" 버튼을 눌러도 됨)
 // 이 대기 목록은 "이 기기가 아직 못 올린 것"이라 기기별 정보이므로 클라우드에 올리지 않는다.
 let LINK_PENDING=(()=>{ try{ return JSON.parse(localStorage.getItem('br5_link_pending')||'[]')||[]; }catch(e){ return []; } })();
-function saveLinkPending(){ try{ localStorage.setItem('br5_link_pending',JSON.stringify(LINK_PENDING)); }catch(e){} }
+function saveLinkPending(){ try{ lsSet('br5_link_pending',JSON.stringify(LINK_PENDING)); }catch(e){} }
 // 연동 작업 한 건을 기록하고 곧바로 두 클라우드 저장 결과를 확인한다.
 function trackLinkedWrite(label){
   const e={id:'lw'+Date.now()+Math.random().toString(36).slice(2,6),ts:Date.now(),label,main:'pending',sago:'pending',mainErr:'',sagoErr:''};
@@ -6654,7 +6754,7 @@ function saveEmDraft(){
     const prog=document.getElementById('em-prog')?.value||'';
     const key=emDraftKey(ET.sid,ET.date,ET.slot);
     if(!hw&&!note&&!prog){localStorage.removeItem(key);return;}
-    try{localStorage.setItem(key,JSON.stringify({hw,note,prog,ts:Date.now()}));}catch(e){}
+    try{lsSet(key,JSON.stringify({hw,note,prog,ts:Date.now()}));}catch(e){}
   },400);
 }
 function clearEmDraft(sid,date,slot){
@@ -6690,7 +6790,7 @@ function saveSpDraft(){
     const hw=document.getElementById('sp-hw')?.value||'';
     const key=spDraftKey(ET.sid,ET.date,ET.slot);
     if(!book&&!unit&&!page&&!note&&!hw){localStorage.removeItem(key);return;}
-    try{localStorage.setItem(key,JSON.stringify({book,unit,page,note,hw,ts:Date.now()}));}catch(e){}
+    try{lsSet(key,JSON.stringify({book,unit,page,note,hw,ts:Date.now()}));}catch(e){}
   },400);
 }
 function clearSpDraft(sid,date,slot){
@@ -7442,7 +7542,7 @@ function openTeacherNameModal(){
 function saveTeacherName(){
   const val=(document.getElementById('teacher-name-input')?.value||'').trim();
   if(!val){alert('이름을 입력해주세요.');return;}
-  localStorage.setItem('br5_teacher_name', val);
+  lsSet('br5_teacher_name', val);
   closeM('teacher-name-modal');
   updateTeacherNameBadge();
   toast(`내 이름을 "${val}"(으)로 설정했어요`);
@@ -8039,7 +8139,7 @@ function collectHwSmsAckRecent(){
 const HWSMS_DEFAULT_TPL='[브레이닝수학학원]\n\n안녕하세요. {이름} 학생 교과담임입니다.\n\n{날짜} 수업 기준 숙제가 {상태}되어 안내드립니다.\n\n미이행 숙제 : {못한숙제}\n\n숙제는 필수 학습 과제로, 미이행 시 수업 진행 및 학습 점검에 어려움이 발생할 수 있습니다.\n다음 수업부터는 반드시 숙제를 완료하여 가져올 수 있도록 가정에서도 확인과 지도 부탁드립니다.\n\n추가 숙제 : {오늘숙제}\n\n숙제 미이행이 반복되지 않도록 적극적인 협조 부탁드립니다.\n\n감사합니다.\n브레이닝수학학원 드림.';
 // (예전 버전에서 양식 칸에 줄바꿈이 "<br>" 글자로 보인 채 저장된 것이 있으면 진짜 줄바꿈으로 되돌려 읽는다)
 function getHwSmsTpl(){ try{ return (localStorage.getItem('br5_hwsms_tpl')||HWSMS_DEFAULT_TPL).replace(/<br\s*\/?>/gi,'\n'); }catch(e){ return HWSMS_DEFAULT_TPL; } }
-function saveHwSmsTpl(v){ try{ if(!v.trim()||v===HWSMS_DEFAULT_TPL)localStorage.removeItem('br5_hwsms_tpl'); else localStorage.setItem('br5_hwsms_tpl',v); }catch(e){} toast('문자 양식을 저장했습니다 (이 기기에만 저장돼요)'); }
+function saveHwSmsTpl(v){ try{ if(!v.trim()||v===HWSMS_DEFAULT_TPL)localStorage.removeItem('br5_hwsms_tpl'); else lsSet('br5_hwsms_tpl',v); }catch(e){} toast('문자 양식을 저장했습니다 (이 기기에만 저장돼요)'); }
 function resetHwSmsTpl(){ try{ localStorage.removeItem('br5_hwsms_tpl'); }catch(e){} renderAll(); toast('기본 양식으로 되돌렸습니다'); }
 function hwSmsInfo(sid,date){
   const r=D.R[date]?.[sid]||{};
@@ -15038,7 +15138,7 @@ function saveToma(){
   // 마지막 사용 월/회차 기억
   D._tomaLastMonth=Number(month);
   D._tomaLastRound=round?Number(round):null;
-  localStorage.setItem('br5_toma_last',JSON.stringify({month:D._tomaLastMonth,round:D._tomaLastRound}));
+  lsSet('br5_toma_last',JSON.stringify({month:D._tomaLastMonth,round:D._tomaLastRound}));
   if(TOMA_EDIT_ID){
     const idx=D.tomaScores.findIndex(x=>x.id===TOMA_EDIT_ID);
     if(idx>=0)D.tomaScores[idx]=entry;
@@ -16460,7 +16560,7 @@ function gtsmGenerateIntroLocal(){
 }
 function gtsmSaveIntroTemplate(){
   const val=document.getElementById('gtsm-intro')?.value||'';
-  localStorage.setItem('br5_gtsm_intro',val);
+  lsSet('br5_gtsm_intro',val);
   toast('학원 공통 인사말을 기본 템플릿으로 저장했어요 — 다음에도 이 내용으로 열려요');
 }
 
@@ -16485,8 +16585,8 @@ function saveAiSettings(){
   const provider=document.getElementById('ai-provider')?.value||'openai';
   const apiKey=(document.getElementById('ai-api-key')?.value||'').trim();
   if(!apiKey){alert('API 키를 입력해주세요.');return;}
-  localStorage.setItem('br5_ai_provider',provider);
-  localStorage.setItem('br5_ai_key',apiKey);
+  lsSet('br5_ai_provider',provider);
+  lsSet('br5_ai_key',apiKey);
   closeM('ai-settings-modal');
   toast('AI 설정을 저장했어요');
 }
@@ -17347,7 +17447,7 @@ function saveSlotSettings() {
 
   const storageKey = period==='aug' ? 'br5_slots_aug' : 'br5_slots';
   const cloudKey = period==='aug' ? 'braining/slotsAug' : 'braining/slots';
-  localStorage.setItem(storageKey, JSON.stringify(SLOTS));
+  lsSet(storageKey, JSON.stringify(SLOTS));
   // Sync to cloud if enabled
   if (cloudEnabled && db) {
     try { db.ref(cloudKey).set(SLOTS); } catch(e) {}
@@ -17606,8 +17706,8 @@ function importData(event) {
       const parsed = JSON.parse(e.target.result);
       if (!parsed.S || !parsed.SC) { alert('올바른 백업 파일이 아닙니다.'); return; }
       if (!confirm('현재 모든 데이터가 백업 파일로 교체됩니다. 계속할까요?')) return;
-      if (parsed.slots) { SLOTS_LEGACY = parsed.slots; localStorage.setItem('br5_slots', JSON.stringify(SLOTS_LEGACY)); }
-      if (parsed.slotsAug) { SLOTS_AUG = _upgradeSlotsAug(parsed.slotsAug); localStorage.setItem('br5_slots_aug', JSON.stringify(SLOTS_AUG)); }
+      if (parsed.slots) { SLOTS_LEGACY = parsed.slots; lsSet('br5_slots', JSON.stringify(SLOTS_LEGACY)); }
+      if (parsed.slotsAug) { SLOTS_AUG = _upgradeSlotsAug(parsed.slotsAug); lsSet('br5_slots_aug', JSON.stringify(SLOTS_AUG)); }
       delete parsed.slots; delete parsed.slotsAug;
       D = parsed;
       if (!D.notices) D.notices = [];
@@ -17970,7 +18070,7 @@ function connectCloud() {
       db = firebase.database();
       cloudEnabled = true;
       cloudListening = false; COURSE_SERVER_RAW = null; COURSE_SENT = {}; // 새 db로 리스너를 다시 붙일 수 있도록 반드시 초기화
-      localStorage.setItem('br5_fb_config', JSON.stringify(config));
+      lsSet('br5_fb_config', JSON.stringify(config));
       localStorage.removeItem('br5_fb_autoconnect_off'); // 선생님이 직접 다시 연결했으니 자동연결 차단 해제
       startCloudListen();
       updateCloudUI(true);
@@ -18078,7 +18178,7 @@ const PMK={book:{},slots:{},cfg:{},offer:{},mine:{},links:{},loaded:false,starte
 function pmkSeen(){ try{return JSON.parse(localStorage.getItem('br5_pmk_seen')||'{}')||{};}catch(e){return {};} }
 function pmkSetSeen(keys){ try{const m=pmkSeen();keys.forEach(k=>m[k]=Date.now());
   const cut=Date.now()-60*86400000;Object.keys(m).forEach(k=>{if(m[k]<cut)delete m[k];});
-  localStorage.setItem('br5_pmk_seen',JSON.stringify(m));}catch(e){} }
+  lsSet('br5_pmk_seen',JSON.stringify(m));}catch(e){} }
 function pmkDateKo(d){ if(!d)return''; const x=new Date(d+'T00:00:00'); return (x.getMonth()+1)+'월 '+x.getDate()+'일('+WD[x.getDay()]+')'; }
 // 앞으로 있을(오늘 포함) 신청 목록
 function pmkItems(){
@@ -18417,7 +18517,7 @@ function startCloudListen() {
       });
       if (aliasChanged) {
         rebuildSagoAliasRev();
-        try { localStorage.setItem('br5_sago_alias', JSON.stringify(SAGO_ID_ALIAS)); } catch(e) {}
+        try { lsSet('br5_sago_alias', JSON.stringify(SAGO_ID_ALIAS)); } catch(e) {}
       }
     }
 
@@ -18506,7 +18606,7 @@ function startCloudListen() {
         if ((l.group||'저학년')==='사고력') {
           const newId = mintSagoDisplayId(id, cid => localById[cid]!=null || serverById[cid]!=null || !!SAGO_ID_ALIAS_REV[cid]);
           SAGO_ID_ALIAS[id]=newId; SAGO_ID_ALIAS_REV[newId]=id;
-          try{ localStorage.setItem('br5_sago_alias', JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
+          try{ lsSet('br5_sago_alias', JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
           reAliased.push(Object.assign({}, l, {id:newId}));
           return sv;
         }
@@ -18778,8 +18878,8 @@ function startCloudListen() {
     // 복구(restoreRemoval)나 목록 지우기(clearRemovalLog)로 소비된 항목은 tombstone으로 표시해
     // 다른 기기의 예전 목록과 합쳐지면서 다시 나타나지 않도록 함
     if (data.recentRemovals) D.recentRemovals = mergeArrById(D.recentRemovals, data.recentRemovals, null, D.tombstones?.recentRemovals);
-    if (data.slots) { SLOTS_LEGACY = data.slots; localStorage.setItem('br5_slots', JSON.stringify(SLOTS_LEGACY)); }
-    if (data.slotsAug) { SLOTS_AUG = _upgradeSlotsAug(data.slotsAug); localStorage.setItem('br5_slots_aug', JSON.stringify(SLOTS_AUG)); }
+    if (data.slots) { SLOTS_LEGACY = data.slots; lsSet('br5_slots', JSON.stringify(SLOTS_LEGACY)); }
+    if (data.slotsAug) { SLOTS_AUG = _upgradeSlotsAug(data.slotsAug); lsSet('br5_slots_aug', JSON.stringify(SLOTS_AUG)); }
     syncActiveSlots();
 
     // R (수업 기록): 날짜별로 깊은 병합 — 다른 선생님이 입력한 날짜가 날아가지 않게
@@ -18900,26 +19000,8 @@ function startCloudListen() {
       // → 위 로직에서 이미 처리됨 (localRec 없으면 서버 값 사용, 단 recordDeletes 무덤은 예외)
     }
 
-    // 로컬 저장
-    localStorage.setItem('br5_s', JSON.stringify(D.S));
-    localStorage.setItem('br5_sc', JSON.stringify(D.SC));
-    localStorage.setItem('br5_r', JSON.stringify(D.R));
-    localStorage.setItem('br5_c', JSON.stringify(D.C));
-    localStorage.setItem('br5_n', JSON.stringify(D.notices));
-    localStorage.setItem('br5_m', JSON.stringify(D.makeups));
-    localStorage.setItem('br5_dismissed_mk', JSON.stringify(D.dismissedMakeups||[]));
-    localStorage.setItem('br5_dd', JSON.stringify(D.dayDefs||{}));
-    localStorage.setItem('br5_sessions', JSON.stringify(D.acadSessions||[]));
-    localStorage.setItem('br5_sch', JSON.stringify(D.SCH||[]));
-    localStorage.setItem('br5_pc', JSON.stringify(D.parentConsult||[]));
-    localStorage.setItem('br5_toma', JSON.stringify(D.tomaScores||[]));
-    localStorage.setItem('br5_me', JSON.stringify(D.meScores||[]));
-    localStorage.setItem('br5_cl', JSON.stringify(D.closureDays||[]));
-    localStorage.setItem('br5_toma_dist', JSON.stringify(D.tomaDist||{}));
-    localStorage.setItem('br5_pending_moves', JSON.stringify(D.pendingMoves||[]));
-    localStorage.setItem('br5_sc_meta', JSON.stringify(D.scMeta||{}));
-    localStorage.setItem('br5_tombstones', JSON.stringify(D.tombstones||{}));
-    localStorage.setItem('br5_rm', JSON.stringify(D.recentRemovals||[]));
+    // 로컬 저장 (v131: 저장공간이 가득 차도 아래 화면 갱신이 멈추지 않도록)
+    saveLocalAll();
 
     if (JSON.stringify(D) !== prev) {
       renderAll();
@@ -18950,6 +19032,7 @@ function resetLocalCacheAndReload(){
   if(!confirm('이 기기에 저장된 캐시(학생·시간표·수업기록 등)를 지우고 서버에서 최신 데이터를 다시 받아옵니다.\n\n⚠ 클라우드(서버)에 저장된 데이터는 전혀 지워지지 않습니다 — 이 기기의 로컬 사본만 지우고 새로고침합니다.\n\n계속할까요?'))return;
   const keys=['br5_s','br5_sc','br5_r','br5_c','br5_n','br5_m','br5_cl','br5_dd','br5_sessions','br5_sch','br5_pc','br5_toma','br5_me','br5_toma_dist','br5_pending_moves','br5_sc_meta','br5_dismissed_mk','br5_tombstones','br5_rm','br5_book_levels','br5_high_classnames','br5_slots','br5_slots_aug','br5_sago_alias','br5_toma_last','br5_score_tpl','br5_me_ranges','br5_book_prices','br5_book_bill_ov'];
   keys.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+  try{ Object.keys(localStorage).filter(k=>k.startsWith('br5_r_')||k==='br5_me_analysis'||k==='br5_nyplan').forEach(k=>localStorage.removeItem(k)); }catch(e){}
   toast('🔄 캐시를 지웠습니다 — 서버에서 새로 받아옵니다');
   setTimeout(()=>location.reload(),400);
 }
@@ -18965,7 +19048,7 @@ function disconnectCloud() {
   // 그대로 실행해버려서, 선생님이 "연결 해제"를 눌러도 새로고침하면 계속 다시 연결돼버렸다.
   // 이 플래그가 있으면 initCloud()가 자동 연결을 건너뛰고 "연결 안됨" 상태로 남아있는다 —
   // 선생님이 직접 "연결하기"(또는 "공식 주소로 전환")를 눌러야만 다시 연결되고, 그때 이 플래그도 지워진다.
-  localStorage.setItem('br5_fb_autoconnect_off', '1');
+  lsSet('br5_fb_autoconnect_off', '1');
   const ta = document.getElementById('fb-config-input');
   if (ta) ta.value = '';
   const extraUrl = document.getElementById('fb-extra-url');
@@ -19270,33 +19353,7 @@ function scheduleCloudPush(){
 }
 function SD() {
   clearSCForDateCache();
-  localStorage.setItem('br5_s', JSON.stringify(D.S));
-  localStorage.setItem('br5_sc', JSON.stringify(D.SC));
-  localStorage.setItem('br5_r', JSON.stringify(D.R));
-  localStorage.setItem('br5_c', JSON.stringify(D.C));
-  localStorage.setItem('br5_n', JSON.stringify(D.notices));
-  localStorage.setItem('br5_m', JSON.stringify(D.makeups));
-  localStorage.setItem('br5_dismissed_mk', JSON.stringify(D.dismissedMakeups||[]));
-  localStorage.setItem('br5_cl', JSON.stringify(D.closureDays||[]));
-  localStorage.setItem('br5_dd', JSON.stringify(D.dayDefs||{}));
-  localStorage.setItem('br5_sessions', JSON.stringify(D.acadSessions||[]));
-  localStorage.setItem('br5_sch', JSON.stringify(D.SCH||[]));
-  localStorage.setItem('br5_pc', JSON.stringify(D.parentConsult||[]));
-  localStorage.setItem('br5_toma', JSON.stringify(D.tomaScores||[]));
-  localStorage.setItem('br5_me', JSON.stringify(D.meScores||[]));
-  localStorage.setItem('br5_toma_dist', JSON.stringify(D.tomaDist||{}));
-  localStorage.setItem('br5_pending_moves', JSON.stringify(D.pendingMoves||[]));
-  localStorage.setItem('br5_sc_meta', JSON.stringify(D.scMeta||{}));
-  localStorage.setItem('br5_tombstones', JSON.stringify(D.tombstones||{}));
-  localStorage.setItem('br5_rm', JSON.stringify(D.recentRemovals||[]));
-  localStorage.setItem('br5_book_levels', JSON.stringify(D.bookLevelConfig||null));
-  localStorage.setItem('br5_high_classnames', JSON.stringify(D.highClassNames||{}));
-  localStorage.setItem('br5_score_tpl', JSON.stringify(D.scoreTemplates||[]));
-  localStorage.setItem('br5_me_ranges', JSON.stringify(D.meRanges||{}));
-  localStorage.setItem('br5_book_prices', JSON.stringify(D.bookPrices||{}));
-  localStorage.setItem('br5_book_bill_ov', JSON.stringify(D.bookBillOv||{}));
-  localStorage.setItem('br5_me_analysis', JSON.stringify(D.meAnalysis||{}));
-  localStorage.setItem('br5_nyplan', JSON.stringify(D.nyPlan||{}));
+  saveLocalAll(); // v131: 저장공간이 가득 차도 멈추지 않음(아래 클라우드 올리기는 그대로 진행)
   // 사고력 그룹 데이터는 별도의 사고력 전용 클라우드(braining_sagoryeok)로도 함께 보냄.
   // 기본 클라우드(braining)에는 지금까지처럼 전체가 저장되므로, 어느 한쪽이 끊겨도 데이터가 유실되지 않음.
   scheduleSagoPush();
@@ -19311,33 +19368,7 @@ function SD() {
 // 이 기기의 예전 상태를 먼저 밀어올려서(push) 다른 선생님의 최신 데이터를 덮어써버리는 사고를 방지하기 위함.
 function SD_local() {
   clearSCForDateCache();
-  localStorage.setItem('br5_s', JSON.stringify(D.S));
-  localStorage.setItem('br5_sc', JSON.stringify(D.SC));
-  localStorage.setItem('br5_r', JSON.stringify(D.R));
-  localStorage.setItem('br5_c', JSON.stringify(D.C));
-  localStorage.setItem('br5_n', JSON.stringify(D.notices));
-  localStorage.setItem('br5_m', JSON.stringify(D.makeups));
-  localStorage.setItem('br5_dismissed_mk', JSON.stringify(D.dismissedMakeups||[]));
-  localStorage.setItem('br5_cl', JSON.stringify(D.closureDays||[]));
-  localStorage.setItem('br5_dd', JSON.stringify(D.dayDefs||{}));
-  localStorage.setItem('br5_sessions', JSON.stringify(D.acadSessions||[]));
-  localStorage.setItem('br5_sch', JSON.stringify(D.SCH||[]));
-  localStorage.setItem('br5_pc', JSON.stringify(D.parentConsult||[]));
-  localStorage.setItem('br5_toma', JSON.stringify(D.tomaScores||[]));
-  localStorage.setItem('br5_me', JSON.stringify(D.meScores||[]));
-  localStorage.setItem('br5_toma_dist', JSON.stringify(D.tomaDist||{}));
-  localStorage.setItem('br5_pending_moves', JSON.stringify(D.pendingMoves||[]));
-  localStorage.setItem('br5_sc_meta', JSON.stringify(D.scMeta||{}));
-  localStorage.setItem('br5_tombstones', JSON.stringify(D.tombstones||{}));
-  localStorage.setItem('br5_rm', JSON.stringify(D.recentRemovals||[]));
-  localStorage.setItem('br5_book_levels', JSON.stringify(D.bookLevelConfig||null));
-  localStorage.setItem('br5_high_classnames', JSON.stringify(D.highClassNames||{}));
-  localStorage.setItem('br5_score_tpl', JSON.stringify(D.scoreTemplates||[]));
-  localStorage.setItem('br5_me_ranges', JSON.stringify(D.meRanges||{}));
-  localStorage.setItem('br5_book_prices', JSON.stringify(D.bookPrices||{}));
-  localStorage.setItem('br5_book_bill_ov', JSON.stringify(D.bookBillOv||{}));
-  localStorage.setItem('br5_me_analysis', JSON.stringify(D.meAnalysis||{}));
-  localStorage.setItem('br5_nyplan', JSON.stringify(D.nyPlan||{}));
+  saveLocalAll(); // v131: 저장공간이 가득 차도 멈추지 않음(아래 클라우드 올리기는 그대로 진행)
 }
 
 // Auto-reconnect on init
@@ -19569,7 +19600,7 @@ function rebuildSagoAlias(serverStudents){
     }
   });
   if(JSON.stringify(SAGO_ID_ALIAS)!==before){
-    try{ localStorage.setItem('br5_sago_alias',JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
+    try{ lsSet('br5_sago_alias',JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
     console.warn('[사고력 동기화] 이름이 겹쳐서 다른 이름으로 들여온 학생:', added);
     // ⚠ 이 기기가 방금 처음 알아낸 별칭은 다른 기기들도 곧바로 알아야 같은 학생을 서로 다른
     // 이름으로 오해하는 일이 없다 — 무관한 저장을 기다리지 않고 즉시 클라우드로 올린다.
@@ -19624,7 +19655,7 @@ function cleanupDuplicateSagoRecords(){
     });
   });
   if(cleaned){
-    try{ localStorage.setItem('br5_sago_alias',JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
+    try{ lsSet('br5_sago_alias',JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
     console.warn('[사고력 동기화] 중복된 사고력 레코드를 정리했습니다.');
     scheduleCloudPush();
   }
@@ -19757,7 +19788,7 @@ function startSagoListen(){
       });
     }
     if(sagoAliasFixed){
-      try{ localStorage.setItem('br5_sago_alias',JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
+      try{ lsSet('br5_sago_alias',JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
       // ⚠ 방금 이 기기가 stale 별칭을 바로잡았으니, 다른 기기들도 곧바로 맞는 별칭을 받아야
       // 유령 레코드가 다시 생기지 않는다 — 무관한 저장을 기다리지 않고 즉시 클라우드로 올린다.
       scheduleCloudPush();
@@ -19983,8 +20014,8 @@ function startSagoListen(){
 
     // 로컬에도 저장 (클라우드로 되밀지는 않음 — 방금 받아온 내용을 그대로 다시 올릴 필요가 없음)
     SD_local();
-    localStorage.setItem('br5_book_levels',JSON.stringify(D.bookLevelConfig||null));
-    localStorage.setItem('br5_score_tpl',JSON.stringify(D.scoreTemplates||[]));
+    lsSet('br5_book_levels',JSON.stringify(D.bookLevelConfig||null));
+    lsSet('br5_score_tpl',JSON.stringify(D.scoreTemplates||[]));
     if(JSON.stringify(D)!==prev)renderAll();
   }, err=>{
     // 사고력 클라우드에 못 붙어도 앱 전체가 멈추면 안 됨 — 조용히 꺼두고 로컬 데이터로 계속 사용
@@ -20326,7 +20357,7 @@ function init(){
         // 사고력↔교과 이름 충돌은 구조적으로 확실한 분리라(교과 클라우드엔 사고력 학생이 있을 수
         // 없음) 동명이인 여부를 사용자에게 확인받을 필요 없이 그대로 반영한다.
         D.S=D.S.concat(reAliasedSago);
-        try{ localStorage.setItem('br5_sago_alias', JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
+        try{ lsSet('br5_sago_alias', JSON.stringify(SAGO_ID_ALIAS)); }catch(e){}
       }
       SD_local();
     }
@@ -20411,7 +20442,7 @@ function init(){
     const old=localStorage.getItem('br5_daydef_'+s.id);
     if(old){try{const v=JSON.parse(old);if(Object.keys(v).length>0&&!D.dayDefs[s.id]){D.dayDefs[s.id]=v;ddMigrated=true;}localStorage.removeItem('br5_daydef_'+s.id);}catch(e){}}
   });
-  if(ddMigrated){localStorage.setItem('br5_dd',JSON.stringify(D.dayDefs));}
+  if(ddMigrated){lsSet('br5_dd',JSON.stringify(D.dayDefs));}
   // 빈 레코드 정리
   // ⚠ 예전엔 "미래 날짜 레코드"는 내용과 상관없이 무조건 지웠는데(isFuture만으로 삭제), 이게
   // 보충예약 기능과 정면으로 충돌했음 — 보충예약은 항상 미래 날짜에 실제 데이터(_extraSlots)를
