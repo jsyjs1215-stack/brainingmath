@@ -320,6 +320,7 @@ button,input,textarea,select{font-family:inherit;}
 </style>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 </head>
 <body>
 
@@ -1340,6 +1341,19 @@ button,input,textarea,select{font-family:inherit;}
   </div>
 </div></div>
 
+<!-- v132: 선생님 공용 계정 로그인 — 로그인 전에는 클라우드에 연결(읽기·쓰기)하지 않는다 -->
+<div id="auth-gate" style="display:none;position:fixed;inset:0;z-index:99990;background:#F1F5F9;align-items:center;justify-content:center;padding:16px;overflow:auto;">
+  <form onsubmit="authSubmit(event)" style="background:#fff;border:1px solid var(--bdr);border-radius:14px;padding:24px 22px;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(15,23,42,.08);">
+    <div style="font-size:18px;font-weight:800;margin-bottom:4px;">🔒 브레이닝 관리앱 로그인</div>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:16px;line-height:1.55;">선생님 공용 계정으로 로그인해 주세요.<br>이 기기에서 한 번 로그인하면 계속 유지돼요.</div>
+    <label class="flbl" for="auth-email">이메일</label>
+    <input class="fi" id="auth-email" type="email" autocomplete="username" required>
+    <label class="flbl" for="auth-pw" style="margin-top:10px;">비밀번호</label>
+    <input class="fi" id="auth-pw" type="password" autocomplete="current-password" required>
+    <div id="auth-msg" style="font-size:12px;color:#DC2626;min-height:18px;margin:8px 0;line-height:1.5;"></div>
+    <button class="btn btn-pri" id="auth-btn" type="submit" style="width:100%;">로그인</button>
+  </form>
+</div>
 <div class="toast" id="toast"></div>
 
 <!-- lz-string 1.5.0 (MIT License, Copyright (c) 2013 pieroxy) — 이 기기 저장공간 절약용 압축 -->
@@ -1347,7 +1361,7 @@ button,input,textarea,select{font-family:inherit;}
 <script>
 
 // ═══ CONSTANTS ════════════════════════════
-const APP_BUILD='2026-12-26-local-storage-v131'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
+const APP_BUILD='2026-12-26-login-v132'; // 파일 배포/캐시 확인용 버전 표시 (cloud-modal에 노출)
 const DEFAULT_SLOTS=[{id:'A',label:'2:15~2:55'},{id:'B',label:'3:00~3:40'},{id:'C',label:'3:45~4:25'},{id:'D',label:'4:30~5:10'},{id:'E',label:'5:15~5:55'},{id:'F',label:'6:00~6:40'}];
 // 8월부터 적용되는 새 시간표 (4교시, 55분 수업). 새 시간대는 기존 시간대와 ID가 겹치지 않으므로
 // 8월 이전 배정 학생은 그대로 유지되고, 8월 시간표는 빈 상태로 시작해 새로 배정하게 됩니다.
@@ -20496,12 +20510,104 @@ function init(){
   renderLinkAlertBar();
   startLinkRetryLoop();
 }
+
+// ═══ v132: 선생님 공용 계정 로그인 (Firebase Authentication, 이메일/비밀번호) ═══
+// 데이터베이스 규칙을 "auth != null"로 잠그기 위한 준비. 교과(brainingclass)와 사고력(thinkingmath)은
+// 서로 다른 Firebase 프로젝트라 로그인도 따로 필요하다 → 같은 이메일·비밀번호로 두 곳에 함께 로그인한다.
+// (두 프로젝트의 Authentication에 같은 계정을 하나씩 만들어 두어야 한다.)
+// 로그인 상태는 Firebase가 이 기기 브라우저에 기억해 두므로(기본 LOCAL 유지) 다음부터는 바로 연결된다.
+let AUTH_OK=false, AUTH_STARTED=false;
+function authMainConfig(){
+  try{const c=JSON.parse(localStorage.getItem('br5_fb_config')||'null');if(c&&c.apiKey&&c.databaseURL)return c;}catch(e){}
+  return MAIN_FIREBASE_CONFIG;
+}
+function authApps(){
+  let m=null,s=null;
+  try{m=firebase.apps.find(a=>a.name==='[DEFAULT]')||firebase.initializeApp(authMainConfig());}catch(e){console.warn('[로그인] 교과 앱 준비 실패',e);}
+  try{s=firebase.apps.find(a=>a.name==='sago')||firebase.initializeApp(SAGO_FIREBASE_CONFIG,'sago');}catch(e){console.warn('[로그인] 사고력 앱 준비 실패',e);}
+  return {m,s};
+}
+function authShowGate(show){
+  const g=document.getElementById('auth-gate');if(!g)return;
+  g.style.display=show?'flex':'none';
+  if(show){
+    const em=document.getElementById('auth-email');
+    if(em&&!em.value){try{em.value=localStorage.getItem('br5_auth_email')||'';}catch(e){}}
+    setTimeout(()=>{const t=em&&em.value?document.getElementById('auth-pw'):em;if(t)t.focus();},50);
+  }
+}
+function authStart(){
+  if(AUTH_STARTED)return;AUTH_STARTED=true;
+  if(typeof firebase.auth!=='function'){
+    console.warn('[로그인] 로그인 도구(firebase-auth)를 불러오지 못했습니다');
+    authShowGate(true);
+    const msg=document.getElementById('auth-msg');if(msg)msg.textContent='로그인 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
+    return;
+  }
+  const {m,s}=authApps();
+  let mu=null,su=null,seenM=!m,seenS=!s;
+  const check=()=>{
+    if(!seenM||!seenS)return;
+    if((!m||mu)&&(!s||su)){
+      authShowGate(false);
+      {const w=document.getElementById('auth-who');if(w)w.textContent=(mu&&mu.email)?'('+mu.email+')':'';}
+      if(!AUTH_OK){
+        AUTH_OK=true;
+        initCloud();
+        // ⚠ 사고력 전용 연결은 반드시 기본 연결(initCloud) 다음에 만들어야 함
+        initSagoCloud();
+      }
+    }else if(AUTH_OK){
+      // 연결된 뒤에 로그아웃됨(다른 곳에서 로그아웃 등) — 깨끗하게 다시 시작
+      location.reload();
+    }else authShowGate(true);
+  };
+  if(m)firebase.auth(m).onAuthStateChanged(u=>{mu=u;seenM=true;check();});
+  if(s)firebase.auth(s).onAuthStateChanged(u=>{su=u;seenS=true;check();});
+}
+function authErrText(e){
+  const c=(e&&e.code)||'',t=String(e&&e.message||'');
+  if(c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-credential'||/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(t))return '이메일 또는 비밀번호가 맞지 않아요';
+  if(c==='auth/invalid-email')return '이메일 형식이 맞지 않아요';
+  if(c==='auth/too-many-requests')return '여러 번 틀려서 잠시 막혔어요. 조금 뒤에 다시 해 주세요';
+  if(c==='auth/network-request-failed')return '인터넷 연결을 확인해 주세요';
+  if(c==='auth/operation-not-allowed')return 'Firebase에서 이메일/비밀번호 로그인이 아직 켜져 있지 않아요';
+  if(c==='auth/user-disabled')return '사용이 중지된 계정이에요';
+  return '로그인하지 못했어요 ('+(c||t)+')';
+}
+async function authSubmit(ev){
+  if(ev)ev.preventDefault();
+  if(typeof firebase==='undefined'||typeof firebase.auth!=='function')return;
+  const email=(document.getElementById('auth-email').value||'').trim();
+  const pw=document.getElementById('auth-pw').value||'';
+  const msg=document.getElementById('auth-msg'),btn=document.getElementById('auth-btn');
+  if(!email||!pw){msg.textContent='이메일과 비밀번호를 입력해 주세요';return;}
+  msg.textContent='';btn.disabled=true;btn.textContent='로그인 중…';
+  const {m,s}=authApps();
+  const parts=[['교과',m],['사고력',s]].filter(x=>x[1]);
+  const res=await Promise.allSettled(parts.map(([,a])=>firebase.auth(a).currentUser?Promise.resolve():firebase.auth(a).signInWithEmailAndPassword(email,pw)));
+  try{localStorage.setItem('br5_auth_email',email);}catch(e){}
+  const bad=res.map((r,i)=>r.status==='rejected'?[parts[i][0],r.reason]:null).filter(Boolean);
+  btn.disabled=false;btn.textContent='로그인';
+  if(bad.length){
+    // 한쪽만 실패: 같은 계정이 그 프로젝트에 없을 때가 대부분
+    msg.innerHTML=[...new Set(bad.map(([nm,e])=>esc((bad.length<parts.length?nm+' 서버: ':'')+authErrText(e))))].join('<br>')+
+      (bad.length<parts.length?'<br><span style="color:var(--muted)">두 Firebase 프로젝트(교과·사고력)에 같은 계정이 있어야 해요</span>':'');
+    console.warn('[로그인] 실패',bad);
+    return;
+  }
+  document.getElementById('auth-pw').value='';
+}
+function authLogout(){
+  if(!confirm('이 기기에서 로그아웃할까요?\n\n다시 쓰려면 공용 계정 비밀번호를 입력해야 해요.\n(이 기기에 저장된 내용과 서버 데이터는 그대로예요)'))return;
+  const ps=[];
+  try{firebase.apps.forEach(a=>{if(a.name==='[DEFAULT]'||a.name==='sago')ps.push(firebase.auth(a).signOut());});}catch(e){}
+  Promise.allSettled(ps).then(()=>location.reload());
+}
 function waitForFirebaseAndAutoConnect(attemptsLeft){
   if (typeof firebase !== 'undefined') {
-    initCloud();
-    // ⚠ 사고력 전용 연결은 반드시 기본 연결(initCloud) 다음에 만들어야 함 — 먼저 만들면
-    // firebase.apps에 사고력 앱이 들어있어서, 기본 연결의 자동 재연결 판단이 헷갈릴 수 있음.
-    initSagoCloud();
+    // v132: 로그인(공용 계정)이 확인된 뒤에만 두 클라우드에 연결한다
+    authStart();
     return;
   }
   if (attemptsLeft <= 0) { console.warn('[br5] Firebase SDK 로드 실패 — 자동 재연결 안됨 (네트워크 확인 필요)'); return; }
@@ -20867,6 +20973,10 @@ __이렇게 쓰면 밑줄이 그어집니다__" style="resize:vertical;line-heig
       <div id="cloud-status-sub" style="font-size:12px;color:var(--muted);">Firebase를 연결하면 모든 기기에서 데이터가 동기화됩니다</div>
     </div>
     <button id="cloud-disconnect-btn" onclick="disconnectCloud()" style="display:none;margin-left:auto;padding:6px 12px;border-radius:20px;background:var(--dan-l);color:var(--dan);border:1px solid var(--dan-b);font-size:12px;cursor:pointer;">연결 해제</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;background:#F8FAFC;border:1px solid var(--bdr);border-radius:var(--rs);padding:9px 12px;margin-bottom:14px;font-size:12px;">
+    <span style="flex:1;">🔒 공용 계정으로 로그인됨 <span id="auth-who" style="color:var(--muted);"></span></span>
+    <button class="btn btn-sec" style="padding:5px 10px;font-size:11.5px;" onclick="authLogout()">로그아웃</button>
   </div>
   <!-- 🔄 다른 기기와 화면이 다르게 보일 때, 이 기기의 로컬 캐시만 지우고 서버에서 다시 받아오는
        안전한 리셋 — 서버 데이터는 전혀 건드리지 않는다 -->
